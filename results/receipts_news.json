@@ -1,0 +1,65 @@
+{
+ "Nothing extra": {
+  "median_news_hours": 6.570335259641898,
+  "known_by_deadline": 0.9669877787208688,
+  "urgent": 16865,
+  "missed": 55,
+  "listed": 41,
+  "list_right": 1.0,
+  "misses_listed": 0.7454545454545455
+ },
+ "Bus dies halfway, 1 day in 5": {
+  "median_news_hours": 6.649020537099357,
+  "known_by_deadline": 0.9235869691389087,
+  "urgent": 16865,
+  "missed": 345,
+  "listed": 225,
+  "list_right": 0.6577777777777778,
+  "misses_listed": 0.4289855072463768
+ },
+ "Long traffic hold-ups, 1 to 5 hours, 4 trips in 10": {
+  "median_news_hours": 7.403182517269011,
+  "known_by_deadline": 0.9666309200208365,
+  "urgent": 16865,
+  "missed": 68,
+  "listed": 47,
+  "list_right": 1.0,
+  "misses_listed": 0.6911764705882353
+ },
+ "Receiver without power all day, 1 day in 5": {
+  "median_news_hours": 6.5552479220688475,
+  "known_by_deadline": 0.9105918388270459,
+  "urgent": 16865,
+  "missed": 1040,
+  "listed": 664,
+  "list_right": 0.9804216867469879,
+  "misses_listed": 0.6259615384615385
+ },
+ "Receivers stolen, empty replacement after a week, 3 of 8": {
+  "median_news_hours": 6.597814135890589,
+  "known_by_deadline": 0.9576310600501511,
+  "urgent": 16865,
+  "missed": 1730,
+  "listed": 1652,
+  "list_right": 1.0,
+  "misses_listed": 0.9549132947976878
+ },
+ "Pieces arriving damaged, 1 in 100": {
+  "median_news_hours": 6.570335259641898,
+  "known_by_deadline": 0.9669877787208688,
+  "urgent": 16865,
+  "missed": 55,
+  "listed": 41,
+  "list_right": 1.0,
+  "misses_listed": 0.7454545454545455
+ },
+ "All five at once, very bad": {
+  "median_news_hours": 8.222549274800372,
+  "known_by_deadline": 0.8746318211503951,
+  "urgent": 16865,
+  "missed": 3203,
+  "listed": 2855,
+  "list_right": 0.921891418563923,
+  "misses_listed": 0.8217296284733063
+ }
+}

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/tile_cache/
+*.tgz
+wheels/
+
+# Made when the network version runs; never share keys
+plan/
+school_keys.json
+device_keys.json
+oshodi.json
+manifests.json
+*.log
+
+# Superseded charts, kept locally only
+results/old_layout/

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOLUE network: live</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="plate"><b>MOLUE</b><span id="when">Starting…</span></div>
+  <p id="state" role="status">Waiting for the devices to start.</p>
+  <nav class="tabs" aria-label="Views">
+    <button data-tab="network" aria-pressed="true">Network</button>
+    <button data-tab="school" aria-pressed="false">School office</button>
+  </nav>
+</header>
+
+<main>
+  <section id="network" class="view">
+    <div class="road-card">
+      <h2>The road and the schools</h2>
+      <p class="sub">One bus, 3 receivers beside the road, 6 schools. Each box is its own device on the network; a line lights up while files cross it.</p>
+      <svg id="road" role="img" aria-label="Map of the bus, the receivers and the schools"></svg>
+    </div>
+    <div class="side">
+      <div class="card"><h2>Moving now</h2><ul id="live" class="plain"></ul></div>
+      <div class="card"><h2>Protection</h2><dl id="guard" class="tally"></dl></div>
+      <div class="card"><h2>Does it match the simulator?</h2><div id="check"></div></div>
+    </div>
+    <div class="card wide"><h2>What Oshodi knows</h2>
+      <p class="sub">Schools send a receipt for every file they finish. Receipts ride back on the same links, to the receiver, the bus and then Oshodi, so news of a delivery arrives later than the file did.</p>
+      <div id="reports" class="scroll"></div></div>
+    <div class="card wide"><h2>What just happened</h2><ol id="feed" class="plain feed"></ol></div>
+  </section>
+
+  <section id="school" class="view" hidden>
+    <div class="school-head">
+      <label>School <select id="pick"></select></label>
+      <p id="school-note" class="sub"></p>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Next delivery</h2><div id="next"></div></div>
+      <div class="card"><h2>Still coming</h2><ul id="coming" class="plain files"></ul></div>
+      <div class="card"><h2>Received</h2><ul id="received" class="plain files"></ul></div>
+      <div class="card"><h2>Updated files</h2><ul id="updated" class="plain files"></ul></div>
+    </div>
+  </section>
+</main>
+
+<footer id="foot">Simulated trips, real network: every file crosses a real connection between separate devices, slowed to the simulated Wi-Fi speed and cut when the bus leaves. Files and receivers are invented. <a href="fonts/OFL.txt">Font licence</a>.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

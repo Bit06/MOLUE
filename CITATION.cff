@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "MOLUE: Mobile Offline Learning for Underserved Education"
+abstract: >-
+  A simulation of delay-tolerant delivery of school files from a city depot to rural schools,
+  carried by an interstate bus past roadside receivers, with a deadline-aware scheduler, a
+  network version that moves real bytes between devices, signed files and receipts, and exams
+  sealed until exam morning.
+type: software
+authors:
+  - given-names: David
+    alias: Bit06
+repository-code: "https://github.com/Bit06/MOLUE"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-12"
+keywords:
+  - delay-tolerant networking
+  - rural education
+  - simulation
+  - data mule

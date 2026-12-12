@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOLUE: lessons by bus, Lagos to Ogbomoso</title>
+<meta name="description" content="A 3D replay of a simulated bus carrying lessons to schools without internet, on the real road from Lagos to Ogbomoso.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f2b40c'/%3E%3Cpath d='M0 5h16M0 11h16' stroke='%2317150f' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D view of the bus on the road"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header id="plate">
+  <div class="name">MOLUE</div>
+  <div class="when"><span id="day">Day 1</span><span id="clock">06:28</span></div>
+  <p id="status">Loading the road…</p>
+</header>
+
+<aside id="panel" aria-label="Both methods at this receiver">
+  <label class="versus">Compare MOLUE with <select id="rival"><option value="naive">the simplest method</option><option value="priority">important files first</option></select></label>
+  <div class="place"><h2 id="place">At Oshodi terminal</h2><p id="place-note"></p></div>
+  <svg id="signal" viewBox="0 0 360 44" preserveAspectRatio="none" aria-hidden="true"><path id="signal-area"/><path id="signal-done"/></svg>
+  <div class="columns">
+    <section data-method="naive">
+      <button class="pick" aria-pressed="false"><b>Simplest method</b><span>Oldest first, whole files only</span></button>
+      <ol class="files"></ol>
+      <p class="tally"></p>
+    </section>
+    <section data-method="molue">
+      <button class="pick" aria-pressed="true"><b>MOLUE</b><span>Best first, resumes, sends changes only</span></button>
+      <ol class="files"></ol>
+      <p class="tally"></p>
+    </section>
+  </div>
+  <div class="score">
+    <h3>Files schools are owed so far: <span id="owed">0</span></h3>
+    <div class="row" data-method="naive"><span>Simplest</span><div class="bar"><i></i><u></u></div><b></b></div>
+    <div class="row" data-method="molue"><span>MOLUE</span><div class="bar"><i></i><u></u></div><b></b></div>
+    <p class="key"><i class="ok"></i>on time <i class="late"></i>deadline missed <i class="wait"></i>still coming</p>
+    <p id="final"></p>
+  </div>
+</aside>
+
+<nav id="deck">
+  <div class="controls">
+    <button id="play" aria-label="Pause">❚❚</button>
+    <button id="prev" title="Previous receiver (←)" aria-label="Previous receiver">‹</button>
+    <button id="next" title="Next receiver (→)" aria-label="Next receiver">›</button>
+    <fieldset id="speed"><legend>Speed</legend>
+      <button data-v="auto" aria-pressed="true">Auto</button><button data-v="1">1×</button><button data-v="10">10×</button><button data-v="60">60×</button><button data-v="600">600×</button></fieldset>
+    <fieldset id="camera"><legend>View</legend>
+      <button data-v="follow" aria-pressed="true">Bus</button><button data-v="above">Schools</button><button data-v="route">Whole road</button></fieldset>
+    <fieldset id="design"><legend>Design</legend>
+      <button data-v="first" aria-pressed="true">First</button><button data-v="improved">Improved</button></fieldset>
+    <div class="right"><label class="days">Day <select id="days"></select> of <span id="total">21</span></label>
+    <button id="open-report">Report</button><button id="open-guide" aria-label="What am I looking at?">?</button></div>
+  </div>
+  <svg id="strip" role="group" aria-label="The road, with every receiver"></svg>
+</nav>
+
+<p id="note" role="status"></p>
+<dialog id="report" aria-label="Report"></dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <header><h2 id="guide-title">What am I looking at?</h2><button class="close" id="close-guide">Close</button></header>
+  <dl>
+    <dt>The bus</dt><dd>One coach leaves Oshodi each morning with new exams, notices, lessons and videos on board, drives to Ogbomoso and comes back. It never turns off to a school. Wi-Fi receivers beside the road collect files as it goes by and pass them on to schools a few kilometres away.</dd>
+    <dt>Days</dt><dd>Each simulation lasts 21 days. One day proves little: files are updated, deadlines pass, links fail, and a file cut off today can only finish on a later trip. Choose a day to see that day's trip.</dd>
+    <dt>First and improved design</dt><dd>The first design put 1 in 3 receivers at bus stops, used 200 MB videos, released exams 2 days ahead and had no spare bus. It struggled, so I changed four things: 2 in 3 receivers at bus stops, 60 MB videos, exams released 4 days ahead, and a spare bus that covers 3 in 4 breakdowns.</dd>
+    <dt>The methods</dt><dd>The simplest method sends whole files, oldest first, and starts again if cut off. "Important files first" sends exams before lessons before videos. MOLUE also weighs each file's size and how many trips are left before its deadline.</dd>
+    <dt>What is real</dt><dd>The road, hills, buildings and land colours are real (the satellite images are from 2016, in the dry season). Receivers, schools, trees, clouds, power lines and other traffic are not. Every transfer and score comes from the simulator; nothing was tested on real equipment.</dd>
+  </dl>
+</dialog>
+
+<div id="intro">
+  <h1>A bus passes a village with no internet. It is in Wi-Fi range for about a minute.</h1>
+  <p>This replays three simulated weeks of one bus carrying exams, lessons and videos from Lagos to Ogbomoso. The road, hills and buildings are real. The receivers and schools are invented.</p>
+  <p>It opens on day 9 of the first design. Switch to Improved to see what better receiver placement and smaller videos change.</p>
+  <button id="start" disabled>Loading the map…</button>
+</div>
+<footer id="credit">© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles · Elevation: Terrain Tiles on AWS · Images: Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 (contains modified Copernicus Sentinel data 2016)</footer>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

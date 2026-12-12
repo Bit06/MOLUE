@@ -1,0 +1,64 @@
+# The MOLUE network: one container per device.
+#
+#   docker compose up --build            then open http://localhost:8080
+#   docker compose --profile attack up   also start an intruder: fake files and junk connections
+#   docker compose down                  stop and remove everything
+#
+# Settings, for example MOLUE_DAYS=2 docker compose up:
+#   MOLUE_DAYS    simulated days (default 3, about 5 minutes each)
+#   MOLUE_SEED    which simulated world (default 2)
+#   MOLUE_POLICY  molue, priority, smallest, density, edf or fifo (default molue)
+#   MOLUE_DAMAGE  share of pieces damaged on the way (default 0.002)
+#   MOLUE_RELEASE_HOURS  hours before an exam's deadline that its code is sent (default 2;
+#                 60 lets you watch exams open during a 3-day run)
+#   MOLUE_WITHDRAW  withdraw a school's keys, e.g. school-3b@1.5 (day 1 at 12:00; default none)
+name: molue
+
+x-device: &device
+  image: molue-net:latest
+  volumes: [plan:/plan:ro]
+  depends_on:
+    planner: { condition: service_completed_successfully }
+  mem_limit: 96m
+  cpus: 0.5
+  environment: &env
+    MOLUE_PLAN: /plan
+    MOLUE_DATA: /data
+    MOLUE_POLICY: ${MOLUE_POLICY:-molue}
+    MOLUE_DAMAGE: ${MOLUE_DAMAGE:-0.002}
+
+services:
+  planner:
+    image: molue-net:latest
+    build: .
+    command: ["python", "-m", "molue.net.plan", "--out", "/plan", "--days", "${MOLUE_DAYS:-3}", "--seed", "${MOLUE_SEED:-2}"]
+    volumes: [plan:/plan]
+    environment:
+      MOLUE_RELEASE_HOURS: ${MOLUE_RELEASE_HOURS:-2}
+      MOLUE_WITHDRAW: ${MOLUE_WITHDRAW:-}
+    mem_limit: 300m
+
+  depot:       { <<: *device, environment: { <<: *env, MOLUE_NAME: depot } }
+  bus:         { <<: *device, environment: { <<: *env, MOLUE_NAME: bus } }
+  receiver-1:  { <<: *device, environment: { <<: *env, MOLUE_NAME: receiver-1 } }
+  receiver-2:  { <<: *device, environment: { <<: *env, MOLUE_NAME: receiver-2 } }
+  receiver-3:  { <<: *device, environment: { <<: *env, MOLUE_NAME: receiver-3 } }
+  school-1a:   { <<: *device, environment: { <<: *env, MOLUE_NAME: school-1a } }
+  school-1b:   { <<: *device, environment: { <<: *env, MOLUE_NAME: school-1b } }
+  school-2a:   { <<: *device, environment: { <<: *env, MOLUE_NAME: school-2a } }
+  school-2b:   { <<: *device, environment: { <<: *env, MOLUE_NAME: school-2b } }
+  school-3a:   { <<: *device, environment: { <<: *env, MOLUE_NAME: school-3a } }
+  school-3b:   { <<: *device, environment: { <<: *env, MOLUE_NAME: school-3b } }
+
+  intruder:
+    <<: *device
+    profiles: [attack]
+    environment: { <<: *env, MOLUE_NAME: intruder }
+
+  dashboard:
+    <<: *device
+    command: ["python", "-m", "molue.net.dashboard"]
+    ports: ["8080:8080"]
+
+volumes:
+  plan:
