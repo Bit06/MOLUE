@@ -126,7 +126,15 @@ A second Docker run tested the newer protections, with school 3B's keys withdraw
 90 expected deliveries made and none extra; the intruder was turned away 29 times out of 29, and
 none of its 270 junk connections was served; 7 exams opened after their codes arrived and none
 before; the withdrawal reached every device, 2 exam codes were held back from school 3B, and no
-file reached it afterwards. Without Docker, a two-day run made all 44 expected deliveries. At much faster test
+file reached it afterwards. Without Docker, a two-day run made all 44 expected deliveries.
+
+A ten-day run (`python long_run.py`, 53 minutes, one program on a laptop) checked that nothing
+drifts over time: 347 of 349 expected deliveries made and none extra, typically 14 seconds from
+the simulator's times, with every day from day 2 to day 10 at 100%. At least one file narrowly
+missed its window and came on the bus's next pass, 3.7 hours late; the 2 missing deliveries were
+due on the last day and had not arrived when the run ended. There were no device errors, the
+intruder was turned away 189 times and none of its 1,890 junk connections was served, 106 damaged
+pieces were caught, and all 15 exams whose codes came during the run opened. At much faster test
 speeds Python cannot keep up, and a few deliveries are missed.
 
 The containers are small: 26 to 46 MB of memory each, about 400 MB in all, from one 332 MB

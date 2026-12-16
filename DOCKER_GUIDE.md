@@ -406,6 +406,14 @@ A second Docker run, two days, tested the newer protections, with exam codes sen
 | Receipts that reached Oshodi | 78 of 90. The rest were school 3B receipts refused after the withdrawal, and the last day's, still waiting for the bus |
 | Damaged pieces | 19, all caught and sent again; 0 device errors |
 
+Without Docker, a ten-day run (`python long_run.py`, 53 minutes, one program on a laptop) checked that nothing
+drifts over time: 347 of 349 expected deliveries made and none extra, typically 14 seconds from
+the simulator's times, with every day from day 2 to day 10 at 100%. At least one file narrowly
+missed its window and came on the bus's next pass, 3.7 hours late; the 2 missing deliveries were
+due on the last day and had not arrived when the run ended. There were no device errors, the
+intruder was turned away 189 times and none of its 1,890 junk connections was served, 106 damaged
+pieces were caught, and all 15 exams whose codes came during the run opened.
+
 ---
 
 ## 8. What it does not show, so you can say so first

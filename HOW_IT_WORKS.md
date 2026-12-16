@@ -292,7 +292,10 @@ carry").
 
 The network version takes its trips, Wi-Fi speeds and files from the simulator, then moves real
 bytes. In Docker, over three simulated days, it made all 143 deliveries the simulator expected,
-no others, typically within 16 seconds of the simulator's times.
+no others, typically within 16 seconds of the simulator's times. A ten-day run checked that it does
+not drift: 347 of 349 deliveries, none extra, every day from 2 to 10 at 100%, no device errors.
+One file missed its window and came on the next pass, 3.7 hours late; the 2 missing were due on
+the last day.
 
 ### The website
 
@@ -359,6 +362,7 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `molue/net/seal.py` | Sealing exams with two halves, release codes, opening |
 | `molue/net/dashboard.py`, `molue/net/web/` | The live dashboard, which can also play back a recording |
 | `record_replay.py` | Records one run of the network version for the website |
+| `long_run.py` | Runs the network version for ten days and compares it with the simulator |
 | `site/`, `build_site.py`, `.github/workflows/pages.yml` | The website: front page, recording, how it is built and published |
 | `web/` | The 3D map of the route |
 | `tests/` | 83 automatic checks |

@@ -1,0 +1,83 @@
+{
+ "simulated_days": 10,
+ "real_minutes": 53.0,
+ "expected": 349,
+ "made": 347,
+ "extra": 0,
+ "median_gap_min": 0.24,
+ "max_gap_min": 222.76,
+ "receipts_at_oshodi": 344,
+ "median_news_hours": 6.81,
+ "exams_delivered": 37,
+ "exams_opened": 15,
+ "exams_not_opened": 0,
+ "codes_sent": 15,
+ "intruder_turned_away": 189,
+ "intruder_accepted": 0,
+ "flood_sent": 1890,
+ "flood_served": 0,
+ "damaged_caught": 106,
+ "errors": 0,
+ "by_day": [
+  {
+   "day": 2,
+   "expected": 43,
+   "made": 43,
+   "median_gap_min": 0.13
+  },
+  {
+   "day": 3,
+   "expected": 20,
+   "made": 20,
+   "median_gap_min": 0.17
+  },
+  {
+   "day": 4,
+   "expected": 57,
+   "made": 57,
+   "median_gap_min": 0.45
+  },
+  {
+   "day": 5,
+   "expected": 43,
+   "made": 43,
+   "median_gap_min": 0.05
+  },
+  {
+   "day": 6,
+   "expected": 27,
+   "made": 27,
+   "median_gap_min": 0.62
+  },
+  {
+   "day": 7,
+   "expected": 21,
+   "made": 21,
+   "median_gap_min": 0.35
+  },
+  {
+   "day": 8,
+   "expected": 33,
+   "made": 33,
+   "median_gap_min": 0.09
+  },
+  {
+   "day": 9,
+   "expected": 39,
+   "made": 39,
+   "median_gap_min": 0.2
+  },
+  {
+   "day": 10,
+   "expected": 38,
+   "made": 38,
+   "median_gap_min": 0.26
+  },
+  {
+   "day": 11,
+   "expected": 28,
+   "made": 26,
+   "median_gap_min": 0.57
+  }
+ ]
+}
