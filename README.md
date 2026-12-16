@@ -18,6 +18,9 @@ The protocol has three parts:
 3. **Window-aware scheduling**: files are ranked by value per byte, adjusted for how many
    passes remain before each deadline.
 
+**See it online, nothing to install: https://bit06.github.io/MOLUE/** (the 3D map, and a
+recorded run of the network version).
+
 **New here? Read [HOW_IT_WORKS.md](HOW_IT_WORKS.md) first:** the whole project in plain words.
 
 This is a simulation study. Nothing here has been tested on hardware. The road is real.
@@ -83,6 +86,10 @@ docker compose down
 
 Without Docker, the same devices run as one Python process:
 `.venv\Scripts\python -m molue.net.local`, then open http://localhost:8080.
+
+The website shows a recording of one run, since a free website cannot run a dozen programs at
+once. `python record_replay.py` makes a new recording (about 15 minutes), and
+`python build_site.py` puts the website together in `_site/`. GitHub publishes it on every push.
 
 - **Same world as the simulator.** `molue/net/plan.py` asks the simulator for one small world:
   3 receivers, 6 schools and 3 days of files. The devices follow its trips exactly.

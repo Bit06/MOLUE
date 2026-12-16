@@ -1,5 +1,7 @@
 // The live page. It asks the dashboard for every device's status once a second and draws it.
 // Nothing here decides anything: the devices do the work, this only shows it.
+// On the website there is no dashboard to ask, so the page plays back a recorded run instead
+// (made by record_replay.py): the same states the devices reported, in the same order.
 const $ = (s) => document.querySelector(s);
 const DAY = 86400, NS = "http://www.w3.org/2000/svg";
 const KIND = { exam: ["Exam", "var(--exam)"], notice: ["Notice", "var(--exam)"], core: ["Lesson", "var(--core)"], enrichment: ["Video", "var(--video)"] };
@@ -11,10 +13,11 @@ const clock = (t) => `${two((t % DAY) / 3600)}:${two((t % 3600) / 60)}`;
 const when = (t) => `Day ${Math.floor(t / DAY) + 1}, ${clock(t)}`;
 const span = (s) => { s = Math.abs(s); return s >= DAY ? `${Math.floor(s / DAY)} d ${Math.floor((s % DAY) / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`; };
 
-let plan, nodes = {}, offset = 0, tab = "network", school = null;
+let plan, nodes = {}, offset = 0, tab = "network", school = null, replay = null;
 
 // --- clock: the same piecewise clock the devices use --------------------------------
 function simNow() {
+  if (replay) return replay.t;
   const real = Date.now() / 1000 + offset, seg = plan.clock;
   let r = plan.start_real, i = 0;
   while (i + 1 < seg.length) { const next = r + (seg[i + 1][0] - seg[i][0]) / seg[i][1]; if (next > real) break; r = next; i++; }
@@ -240,6 +243,59 @@ async function poll() {
   setTimeout(poll, 1000);
 }
 
+// --- playing back a recorded run ---------------------------------------------------------
+const SPEEDS = [1, 4, 16];
+function speedAt(t) {                     // the run's own pace: slow near a receiver, fast in between
+  let v = plan.clock[0][1];
+  for (const [at, speed] of plan.clock) { if (at > t) break; v = speed; }
+  return v;
+}
+function applyFrames() {
+  const f = replay.frames;
+  let lo = 0, hi = f.length - 1;          // the last frame at or before the replay time
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (f[mid][0] <= replay.t) lo = mid; else hi = mid - 1; }
+  if (lo < replay.applied) { nodes = {}; replay.applied = -1; }
+  for (let i = replay.applied + 1; i <= lo; i++) Object.assign(nodes, f[i][1]);
+  const changed = lo !== replay.applied;
+  replay.applied = lo;
+  return changed;
+}
+function replayTick() {
+  const now = performance.now() / 1000, dt = Math.min(0.5, now - replay.last);
+  replay.last = now;
+  if (replay.playing) replay.t = Math.min(plan.end, replay.t + dt * speedAt(replay.t) * replay.speed);
+  if (replay.t >= plan.end) replay.playing = false;
+  if (applyFrames() || now - replay.drawn > 1) { replay.drawn = now; draw(); }
+  $("#rp-play").textContent = replay.playing ? "Pause" : replay.t >= plan.end ? "Play again" : "Play";
+  if (document.activeElement !== $("#rp-seek")) $("#rp-seek").value = replay.t;
+  requestAnimationFrame(replayTick);
+}
+function startReplay(data) {
+  const set = data.settings, f = data.frames, first = Math.max(f[0][0], plan.clock[0][0]);
+  replay = { frames: f, t: first, first, applied: -1, playing: true, speed: 4, last: performance.now() / 1000, drawn: 0 };
+  document.title = "MOLUE network: recorded run";
+  const [who, day] = (set.withdraw || "").split("@");
+  const gone = who ? ` ${place(who)}'s keys are withdrawn on ${when(parseFloat(day) * DAY)}, as if its device were stolen.` : "";
+  const bar = document.createElement("div");
+  bar.id = "replay";
+  bar.innerHTML = `<b>Recorded run</b>
+    <button id="rp-play">Pause</button>
+    <span class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((v) => `<button data-v="${v}" aria-pressed="${v === 4}">${v}×</button>`).join("")}</span>
+    <input id="rp-seek" type="range" min="${first}" max="${plan.end}" step="60" value="${first}" aria-label="Jump to a time in the run">
+    <p class="sub">A recording of the network version running on one computer: every device a separate program, files crossing real connections, an intruder attacking. Exam codes were sent ${set.release_hours} hours before each exam so you can watch exams open.${gone} <a href="https://github.com/Bit06/MOLUE">Run it live yourself</a>.</p>`;
+  $("#top").after(bar);
+  $("#rp-play").onclick = () => {
+    if (replay.t >= plan.end) replay.t = replay.first;
+    replay.playing = !replay.playing;
+  };
+  for (const b of bar.querySelectorAll(".speeds button")) b.onclick = () => {
+    replay.speed = +b.dataset.v;
+    for (const x of bar.querySelectorAll(".speeds button")) x.setAttribute("aria-pressed", x === b);
+  };
+  $("#rp-seek").oninput = (e) => { replay.t = +e.target.value; };
+  requestAnimationFrame(replayTick);
+}
+
 for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => {
   tab = b.dataset.tab;
   for (const x of document.querySelectorAll(".tabs button")) x.setAttribute("aria-pressed", x === b);
@@ -249,11 +305,18 @@ for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => {
 $("#pick").onchange = (e) => { school = e.target.value; draw(); };
 
 (async () => {
-  for (;;) { try { plan = await (await fetch("api/plan")).json(); break; } catch { await new Promise((r) => setTimeout(r, 1000)); } }
+  // A recording next to the page means this is the website copy: play it back.
+  const recorded = await fetch("replay/plan.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+  if (recorded) plan = recorded;
+  else for (;;) { try { plan = await (await fetch("api/plan")).json(); break; } catch { await new Promise((r) => setTimeout(r, 1000)); } }
   $("#pick").innerHTML = plan.schools.map((s) => `<option value="${s.id}">${place(s.id)}</option>`).join("");
   school = plan.schools[0].id;
   document.querySelector(".road-card .sub").textContent = `One bus, ${plan.receivers.length} receivers beside the road, ${plan.schools.length} schools. Each box is its own device on the network; a line lights up while files cross it.`;
   buildRoad();
-  poll();
+  if (recorded) {                         // stored compressed; unpacked here
+    const packed = await fetch("replay/frames.json.gz");
+    startReplay(await new Response(packed.body.pipeThrough(new DecompressionStream("gzip"))).json());
+  }
+  else poll();
   setInterval(() => { if (plan && tab === "network") drawRoad(simNow()); }, 100);   // smooth bus between polls
 })();

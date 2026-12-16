@@ -58,3 +58,13 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; } td, th { text
   .view { grid-template-columns: 1fr; } main { padding: 12px; } #top { padding: 10px 12px; gap: 10px; }
   .plate span { font-size: 18px; } #state { order: 3; flex-basis: 100%; font-size: 13px; }
 }
+
+/* playing back a recorded run (website copy) */
+#replay { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 16px 22px 0; padding: 10px 14px;
+  background: var(--ink2); border: 1px solid var(--line); border-radius: 6px; }
+#replay > b { color: var(--yellow); text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
+#replay button { padding: 5px 12px 4px; border-radius: 4px; font-weight: 700; background: var(--ink3); }
+#replay #rp-play { background: var(--yellow); color: var(--ink); min-width: 92px; }
+#replay .speeds { display: flex; gap: 2px; } #replay .speeds button[aria-pressed=true] { background: var(--paper); color: var(--ink); }
+#replay input[type=range] { flex: 1; min-width: 180px; accent-color: var(--yellow); }
+#replay .sub { flex-basis: 100%; margin: 0; } #replay a { color: var(--yellow); }

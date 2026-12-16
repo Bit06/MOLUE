@@ -15,3 +15,6 @@ manifests.json
 
 # Superseded charts, kept locally only
 results/old_layout/
+
+# Website build output (made by build_site.py)
+_site/

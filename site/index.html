@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOLUE: Mobile Offline Learning for Underserved Education</title>
+<meta name="description" content="A simulation of a bus carrying school files past roadside receivers to schools with no internet, with a 3D map and a recorded run of the network version.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f2b40c'/%3E%3Cpath d='M0 5h16M0 11h16' stroke='%2317150f' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: Overpass; src: url(map/fonts/overpass.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { color-scheme: dark; --ink: #17150f; --ink2: #262219; --line: #3d372a; --paper: #f5f0e3; --soft: #b5ac96; --yellow: #f2b40c; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--ink); color: var(--paper); font: 500 16px/1.5 Overpass, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 980px; margin: 0 auto; padding: 48px 24px 64px; }
+.plate { display: inline-flex; gap: 10px; align-items: baseline; background: var(--yellow); color: var(--ink); padding: 6px 14px 3px; border-radius: 4px; font-weight: 800; letter-spacing: .08em; }
+h1 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.12; margin: 22px 0 14px; max-width: 22ch; }
+.lead { color: var(--soft); max-width: 62ch; font-size: 18px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 36px 0; }
+.card { display: block; background: var(--ink2); border: 1px solid var(--line); border-radius: 8px; padding: 22px; color: inherit; text-decoration: none; }
+a.card:hover, a.card:focus-visible { border-color: var(--yellow); }
+.card h2 { font-size: 21px; margin-bottom: 6px; } .card p { color: var(--soft); }
+.go { display: inline-block; margin-top: 14px; color: var(--yellow); font-weight: 800; }
+h3 { font-size: 18px; margin: 36px 0 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; } th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--soft); font-weight: 600; } td.n, th.n { text-align: right; } tr.us td { color: var(--yellow); font-weight: 800; }
+.note { color: var(--soft); font-size: 14px; margin-top: 10px; }
+ul.links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 10px; } a { color: var(--yellow); }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+footer { color: var(--soft); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="plate">MOLUE</span>
+  <h1>A bus passes a village with no internet. It is in Wi-Fi range for about a minute. What should it send?</h1>
+  <p class="lead">MOLUE (Mobile Offline Learning for Underserved Education) simulates one interstate coach from
+    Oshodi, Lagos, to Ogbomoso. Receivers on roadside poles collect school files as it drives past, and pass
+    them on to schools a few kilometres away. This is a simulation study; nothing has been tested on hardware.</p>
+
+  <div class="cards">
+    <a class="card" href="map/">
+      <h2>The 3D map</h2>
+      <p>Three simulated weeks on the real road. Watch files cross to each receiver and school, and compare
+        MOLUE with simpler methods on the same trip. Best on a computer.</p>
+      <span class="go">Open the map →</span>
+    </a>
+    <a class="card" href="network/">
+      <h2>The network version</h2>
+      <p>A recording of real software: every device a separate program, files crossing real connections,
+        an intruder turned away, and exams that stay sealed until exam morning.</p>
+      <span class="go">Watch the recorded run →</span>
+    </a>
+  </div>
+
+  <h3>What the results say</h3>
+  <table>
+    <thead><tr><th>Method</th><th class="n">Value on time</th><th class="n">Exams</th><th class="n">Worst-served school</th></tr></thead>
+    <tbody>
+      <tr><td>Whole files, oldest first</td><td class="n">73.0%</td><td class="n">75.8%</td><td class="n">22.2%</td></tr>
+      <tr><td>Strict priority, with resume and changed chunks</td><td class="n">98.5%</td><td class="n">100%</td><td class="n">85.8%</td></tr>
+      <tr class="us"><td>MOLUE</td><td class="n">98.8%</td><td class="n">100%</td><td class="n">90.4%</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Average of 30 simulated three-week runs, 8 receivers and about 16 schools. The receivers and
+    schools are invented; the road is real.</p>
+
+  <h3>Read more</h3>
+  <ul class="links">
+    <li><a href="https://github.com/Bit06/MOLUE/blob/main/HOW_IT_WORKS.md">How it works, in plain words</a></li>
+    <li><a href="https://github.com/Bit06/MOLUE#what-the-results-say">Full results</a></li>
+    <li><a href="https://github.com/Bit06/MOLUE">Code on GitHub</a></li>
+  </ul>
+
+  <footer>By David (<a href="https://github.com/Bit06">Bit06</a>). MIT licence. Map data © OpenStreetMap
+    contributors; full credits in the <a href="https://github.com/Bit06/MOLUE#credits">README</a>.</footer>
+</main>
+</body>
+</html>

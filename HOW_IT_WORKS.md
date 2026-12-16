@@ -294,6 +294,22 @@ The network version takes its trips, Wi-Fi speeds and files from the simulator, 
 bytes. In Docker, over three simulated days, it made all 143 deliveries the simulator expected,
 no others, typically within 16 seconds of the simulator's times.
 
+### The website
+
+Both can be seen online at **https://bit06.github.io/MOLUE/**, with no installation:
+
+- **The 3D map** is a static page, so it runs in the browser exactly as it does on a laptop.
+- **The network version** cannot run on a free website: it needs a dozen programs running at once,
+  and free hosts that run programs now either sleep, run very slowly or need a card. So the
+  website shows a **recording** of one real run instead. `record_replay.py` starts the devices on a
+  laptop, saves what the dashboard receives once a second, and the dashboard plays it back with
+  pause, speed and a time slider. Nothing in the recording is edited. The page says plainly that
+  it is a recording, and the run can be repeated live from the code.
+
+The site is published by GitHub Pages, which is free, never sleeps, and is tied to the code. Each
+push to GitHub rebuilds it (`build_site.py` copies the files; `.github/workflows/pages.yml` publishes
+them).
+
 ---
 
 ## 11. What the results say
@@ -341,7 +357,9 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `molue/net/plan.py` | Plans the network version, signs and seals files, makes keys |
 | `molue/net/node.py` | One device: greetings and door limits, receiving, checking, choosing, sending, receipts, exam codes, withdrawn keys |
 | `molue/net/seal.py` | Sealing exams with two halves, release codes, opening |
-| `molue/net/dashboard.py`, `molue/net/web/` | The live dashboard |
+| `molue/net/dashboard.py`, `molue/net/web/` | The live dashboard, which can also play back a recording |
+| `record_replay.py` | Records one run of the network version for the website |
+| `site/`, `build_site.py`, `.github/workflows/pages.yml` | The website: front page, recording, how it is built and published |
 | `web/` | The 3D map of the route |
 | `tests/` | 83 automatic checks |
 | `LICENSE`, `CITATION.cff` | MIT licence; how to cite the work |

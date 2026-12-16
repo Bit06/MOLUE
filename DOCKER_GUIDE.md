@@ -311,6 +311,22 @@ the automatic tests run, and it is a fallback if Docker is unavailable:
 
 Then open http://localhost:8080. Stop it with Ctrl+C.
 
+### 4.5b The recording on the website
+
+Free websites cannot run a dozen programs at once, so https://bit06.github.io/MOLUE/network/ plays
+back a recording of one run instead. To make a new one:
+
+```powershell
+.venv\Scripts\python record_replay.py
+.venv\Scripts\python build_site.py
+.venv\Scripts\python -m http.server -d _site 8000
+```
+
+The first command runs the devices for three simulated days (about 15 minutes), with exam codes
+sent 60 hours early and school 3B's keys withdrawn on day 3, and saves what the dashboard sees once
+a second. The second puts the website together, and the third shows it at http://localhost:8000.
+Pushing to GitHub publishes it.
+
 ### 4.6 The tests
 
 ```powershell
