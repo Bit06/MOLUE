@@ -33,7 +33,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python view_map.py          # watch it in 3D, opens your browser
 .venv\Scripts\python try_it.py            # compare methods yourself
-.venv\Scripts\python -m pytest            # 83 checks, about three minutes
+.venv\Scripts\python -m pytest            # 93 checks, about three minutes
 .venv\Scripts\python experiments.py       # 30 seeds, about an hour on 8 cores
 .venv\Scripts\python plots.py             # figures and results/summary.md
 ```
@@ -97,11 +97,13 @@ once. `python record_replay.py` makes a new recording (about 15 minutes), and
   closed when the bus leaves. Pieces already through are kept, and the rest follows on the next pass.
 - **Signed files.** Every file's manifest is signed before the network starts. Devices refuse a
   manifest with a bad signature and a piece whose SHA-256 does not match.
-- **Signed greetings.** Every device has its own key and signs a greeting each time it connects.
-  Unknown devices, replayed greetings and junk connections are turned away at the door.
-- **Exams sealed until exam morning.** An exam cannot be opened until Oshodi sends its short
-  release code, two hours before the exam (an SMS in a real rollout). A school whose device is
-  stolen can have its keys withdrawn; it then gets nothing more, not even exam codes.
+- **Signed greetings.** Every device has its own key. Each time it connects it answers a fresh
+  random challenge with a signed greeting. Unknown devices, played-back greetings and junk
+  connections are turned away at the door.
+- **Exams sealed until exam morning.** A school cannot open an exam until Oshodi sends it its own
+  short release code, two hours before the exam (an SMS in a real rollout). A school whose device is
+  stolen can have its keys withdrawn; it then gets nothing more, not even exam codes, and another
+  school's code does not open its copy.
 - **Only changes travel.** Pieces are stored by their hash, so a piece shared by two versions of a
   file is never sent twice.
 - **Receipts.** Each school writes and signs a receipt for every file it finishes. Receipts ride back on
@@ -353,10 +355,11 @@ Explained step by step in [HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 8.
 |---|---|---|
 | Someone plants a fake exam or notice on a receiver | Every file's manifest is signed at Oshodi with Ed25519. Devices hold only the public key and refuse a manifest whose signature fails. | `test_a_tampered_manifest_fails_the_signature_check` |
 | Someone changes a file in transit, or a piece arrives damaged | The signed manifest lists the SHA-256 hash of every piece. A piece that does not match is thrown away and sent again. | `test_net.py`; damaged pieces counted on the dashboard |
-| An unknown device connects, or pretends to be the bus | Every device has its own key and signs a greeting naming itself, the device it is talking to and the time. Anything not signed by a registered device that is meant to send there, or more than two minutes old, is turned away after one message. | The intruder container: every attempt turned away |
+| An unknown device connects, or pretends to be the bus | Every device has its own key. The device being called sends a random challenge, and the caller must answer it with a greeting signed in full. Anything not signed by a registered device that is meant to send there, or not answering this challenge, is turned away. | The intruder container: every attempt turned away |
+| Someone records a greeting and plays it back, or a fake receiver says it already has everything | The challenge is new every time, and the whole greeting and reply are signed, so a recording or a changed reply is refused. No clock is needed. | `test_a_recorded_greeting_played_back_is_refused`, `test_an_impostor_receiver_is_refused_by_the_bus` |
 | Someone floods a receiver with junk connections | Junk or silence is cut off within 5 seconds; at most 16 connections may wait at once; an address that fails three times in a minute is blocked for a minute; a quiet session is closed after a minute. | The intruder's floods: none served |
-| Someone steals a receiver or the bus and reads the exam papers on it | Exams are scrambled (ChaCha20-Poly1305) with a key made of two halves. The arrival half is locked separately for each school (X25519); the release code is sent by Oshodi on exam morning. Receivers and the bus hold neither. | `test_exams_are_sealed_on_the_road_and_opened_only_at_their_school` |
-| A school opens an exam days early | The school has only the arrival half until the release code comes, two hours before the exam. Codes are signed by Oshodi, so a fake code is refused. | `test_an_exam_waits_for_its_code_and_a_forged_code_is_refused` |
+| Someone steals a receiver or the bus and reads the exam papers on it | Exams are scrambled (ChaCha20-Poly1305) with an exam key. Each school's copy of that key is locked with the school's private key (X25519) and its own release code. Receivers and the bus hold neither. | `test_exams_are_sealed_on_the_road_and_opened_only_at_their_school` |
+| A school opens an exam days early | Its copy of the key opens only with its own code, sent two hours before the exam. Codes are signed by Oshodi for one school, so a fake code, or another school's, is refused. | `test_an_exam_waits_for_its_code_and_a_forged_code_is_refused`, `test_a_stolen_school_device_cannot_use_another_schools_code` |
 | A stolen receiver invents deliveries so Oshodi thinks a school has its exam | Each school signs its own receipts. Receipts that are altered, signed with another key or name an unknown school are refused. | `test_receipts_must_carry_the_schools_own_signature` |
 | A school's device is stolen | Oshodi withdraws its keys. The signed list travels with every greeting. Devices then stop sending to it, refuse its new receipts, and Oshodi sends it no more exam codes, so exams on it stay sealed. | `test_withdrawn_keys_spread_and_shut_the_school_out` |
 | A school receives files meant for another level | Each file names its class level inside the signed manifest; schools ask only for their own levels. | The demand rules in `engine.py` and `node.py` |
@@ -369,8 +372,12 @@ What is **not** protected:
 - **Radio jamming.** Drowning the Wi-Fi in noise needs a radio answer, not software.
 - **Keys are made on one computer** in this project, for convenience. In a rollout the ministry's
   signing key would be kept offline, and each device would make its own keys at installation.
-- **No security expert has reviewed the design.** The methods are standard and come from the
-  `cryptography` library.
+- **Messages after the greeting are not signed one by one.** Someone in the middle of the Wi-Fi
+  link could cut a session short, but not plant anything: files, receipts, codes and lists are each
+  signed. A real rollout should add WPA3 or TLS 1.3.
+- **The security review was not independent.** It was done with an AI assistant and found and fixed
+  four real problems (HOW_IT_WORKS.md, section 8). A specialist's review would still be worth having
+  before any real use.
 
 ## Known limits
 

@@ -16,9 +16,12 @@ the signature is good, and a piece only if its SHA-256 matches the manifest. Exa
 sealed, and open only at their own school, once Oshodi sends the release code on exam morning
 (see seal.py).
 
-Only registered devices are let in: every device signs its greeting with its own key. A device
-that fails turns away after one small message, and an address that keeps failing is blocked for
-a minute. Oshodi can withdraw a school's keys; the signed list travels with every greeting.
+Only registered devices are let in. The device that is called first sends a random challenge;
+the caller signs its greeting, challenge included, with its own key, and the reply is signed the
+same way over the caller's own challenge. So a greeting cannot be played back, nor its contents
+changed, and no clock is needed. A device that fails is turned away, and an address that keeps
+failing is blocked for a minute. Oshodi can withdraw a school's keys; the signed list travels
+with every greeting.
 """
 from __future__ import annotations
 
@@ -39,15 +42,14 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from ..config import DAY
 from ..policies import POLICIES, Candidate, LinkView
-from .common import (CHUNK, DONE, HELLO, MANIFEST, PIECE, POLL, RECEIPTS, REJECT, RELEASE, RESULT, Clock, Curve, demand, frame,
-                     get_json, js, receive, serve_http)
+from .common import (CHALLENGE, CHUNK, DONE, HELLO, MANIFEST, PIECE, POLL, RECEIPTS, REJECT, RELEASE, RESULT, Clock, Curve,
+                     demand, frame, get_json, js, receive, serve_http)
 from . import seal
 from .plan import canonical, chunk_bytes
 
 PORT, STATUS_PORT = 9000, 8001
 GREETING_S = 5.0          # an unknown connection must greet within this many real seconds
 IDLE_S = 60.0             # a session that sends nothing for this long is closed
-FRESH_S = 120.0           # a greeting older than this is refused, so it cannot be replayed
 STRIKES, BLOCK_S = 3, 60.0    # failed greetings from one address before it is blocked, and for how long
 MAX_WAITING = 16          # connections allowed to wait at the door at once
 
@@ -122,7 +124,7 @@ class DepotStore(Store):
     def get(self, h):
         cid, file_key = self.by_hash[h]
         data = chunk_bytes(self.plan["seed"], cid, self.plan["chunk_real"])
-        return seal.seal_piece(file_key, cid, data) if file_key else data
+        return seal.seal_piece(file_key, data) if file_key else data
 
 
 class Node:
@@ -149,7 +151,7 @@ class Node:
         # Who may knock: the devices that send to this one in the plan, and Oshodi with exam codes.
         self.allowed = {c["src"] for c in plan["contacts"] if c["dst"] == name} | {"depot"}
         self.opened: dict[str, int] = {}                # exams this school has opened: item -> version
-        self.codes: dict[str, bytes] = {}               # exam release codes received: item -> code
+        self.codes: dict[str, bytes] = {}               # this school's release codes received: item -> code
         self.waiting: dict[str, float] = {}             # exams held sealed: item -> when the code is due
         self.withdrawn: dict | None = None              # the newest signed list of withdrawn schools
         self.withdrawn_since = None                     # when this device learned of it
@@ -185,23 +187,57 @@ class Node:
         return host, int(port or PORT)
 
     # --- who is who --------------------------------------------------------------------
-    def greeting(self, to, **extra):
-        """A greeting signed with this device's key, for `to` only, and only for the next two minutes."""
-        body = {"from": self.name, "to": to, "t": time.time()}
+    def greeting(self, to, echo, **extra):
+        """A greeting for `to` only, answering its challenge `echo`. Everything in it is signed with
+        this device's key, so it cannot be played back to another session or changed on the way."""
+        body = {"from": self.name, "to": to, "echo": echo, "withdrawn": self.current_withdrawn(), **extra}
         sig = self.signer.sign(canonical(body)).hex() if self.signer else ""
-        return {**body, "sig": sig, "withdrawn": self.current_withdrawn(), **extra}
+        return {**body, "sig": sig}
 
-    def genuine_greeting(self, h, expect=None) -> bool:
+    def genuine_greeting(self, h, echo, expect=None) -> bool:
+        """Signed by the registered device it names, meant for this device, and answering `echo`."""
         try:
-            body = {"from": h["from"], "to": h["to"], "t": h["t"]}
-            if h["to"] != self.name or abs(time.time() - float(h["t"])) > FRESH_S:
+            if h["to"] != self.name or h["echo"] != echo or (expect and h["from"] != expect):
                 return False
-            if expect and h["from"] != expect:
-                return False
+            body = {k: v for k, v in h.items() if k != "sig"}
             self.devices[h["from"]].verify(bytes.fromhex(h["sig"]), canonical(body))
             return True
         except (KeyError, ValueError, TypeError, AttributeError, InvalidSignature):
             return False
+
+    @staticmethod
+    def challenge() -> str:
+        return os.urandom(16).hex()
+
+    async def handshake(self, reader, writer, dst, send=None, **extra):
+        """The calling side: answer `dst`'s challenge with a signed greeting carrying our own, and
+        check the signed reply answers it. Returns the reply, or None if `dst` is not who it should be.
+        `send(kind, body)` writes a message; by default at once, but a window paces it."""
+        async def direct(kind, body):
+            writer.write(frame(kind, body))
+            await writer.drain()
+            return True
+        send = send or direct
+        try:
+            kind, body = await asyncio.wait_for(receive(reader, limit=1024), GREETING_S)
+            theirs = json.loads(body).get("n") if kind == CHALLENGE else None
+            if not isinstance(theirs, str) or len(theirs) != 32:
+                self.count["no challenge"] += 1
+                self.note(what="refused", peer=dst, why="no challenge")
+                return None
+            ours = self.challenge()
+            if not await send(HELLO, js(self.greeting(dst, theirs, n=ours, **extra))):
+                return None
+            kind, body = await receive(reader)
+            reply = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
+            reply = None
+        if kind != HELLO or not isinstance(reply, dict) or not self.genuine_greeting(reply, ours, expect=dst):
+            self.count["refused at door"] += 1               # not the device it claims to be
+            self.note(what="refused", peer=dst, why="bad greeting")
+            return None
+        self.adopt(reply.get("withdrawn"), dst)
+        return reply
 
     def current_withdrawn(self):
         if self.role == "depot":
@@ -250,10 +286,14 @@ class Node:
             return None
         self.at_door += 1
         try:
+            mine = self.challenge()
+            writer.write(frame(CHALLENGE, js({"n": mine})))
+            await writer.drain()
             kind, body = await asyncio.wait_for(receive(reader, limit=16_384), GREETING_S)
             hello = json.loads(body)
             who = str(hello.get("from", "?"))[:24]
-            if kind != HELLO or not self.genuine_greeting(hello) or who not in self.allowed:
+            if (kind != HELLO or who not in self.allowed or not isinstance(hello.get("n"), str)
+                    or len(hello["n"]) != 32 or not self.genuine_greeting(hello, mine)):
                 why = "unknown device" if who not in self.devices else "bad greeting"
             elif self.is_withdrawn(who):
                 why = "withdrawn key"
@@ -313,9 +353,8 @@ class Node:
             if hello is None:
                 return
             peer = hello["from"]
-            reply = self.greeting(peer, have=self.store.summary(), receipts=receipts())
-            if self.role == "bus":
-                reply["seen"] = self.seen
+            extra = {"seen": self.seen} if self.role == "bus" else {}
+            reply = self.greeting(peer, hello["n"], have=self.store.summary(), receipts=receipts(), **extra)
             writer.write(frame(HELLO, js(reply)))
             await writer.drain()
             while True:
@@ -392,15 +431,14 @@ class Node:
                     self.receipts[(self.name, m["item"], v)] = [self.name, m["item"], v, now, now, signature]
 
     def unseal(self, m):
-        """Open a sealed exam: this school's own key unlocks the arrival half, and the release code
-        sent on exam morning completes the key. Before the code comes, the exam stays sealed."""
+        """Open a sealed exam: this school's private key and its own release code, sent on exam
+        morning, together unlock its copy of the exam key. Before the code comes, it stays sealed."""
         item = m["item"]
         if item not in self.codes:
             self.waiting[item] = m["release_at"]
             return
         try:
-            arrival = seal.unlock(m["keys"][self.name], self.opener)
-            file_key = seal.exam_key(arrival, self.codes[item])
+            file_key = seal.unlock(m["keys"][self.name], self.opener, self.codes[item])
             for h in m["chunks"]:
                 seal.open_piece(file_key, self.store.get(h))
             self.opened[item] = max(self.opened.get(item, 0), m["version"])
@@ -412,10 +450,13 @@ class Node:
             self.note(what="not opened", item=item)
 
     def take_code(self, r):
-        """An exam's release code from Oshodi: check Oshodi signed it, then open the exam if it is here."""
+        """This school's release code for an exam, from Oshodi: check Oshodi signed it for this
+        school, then open the exam if it is here."""
         try:
             self.key.verify(bytes.fromhex(r["signature"]),
-                            canonical({"item": r["item"], "code": r["code"], "at": r["at"]}))
+                            canonical({"item": r["item"], "school": r["school"], "code": r["code"], "at": r["at"]}))
+            if r["school"] != self.name:
+                raise ValueError("another school's code")
             code = seal.parse_code(r["code"])
         except (KeyError, ValueError, TypeError, InvalidSignature):
             self.count["fake codes"] += 1
@@ -431,24 +472,19 @@ class Node:
         """Oshodi, on each exam's morning: send its release code to every school that needs it,
         except schools whose keys were withdrawn. In reality this would be an SMS; here it is a
         direct message, not carried by the bus."""
-        needs = defaultdict(set)
-        for m in self.store.all.values():
-            needs[m["item"]] |= set(m.get("keys", {}))
-        for r in sorted(self.releases.values(), key=lambda r: r["at"]):
-            if r["at"] > self.plan["end"]:                  # after the demo ends
+        for codes in sorted(self.releases.values(), key=lambda c: min(r["at"] for r in c.values())):
+            at = min(r["at"] for r in codes.values())
+            if at > self.plan["end"]:                       # after the demo ends
                 break
-            await self.clock.sleep_until(r["at"])
-            for school in sorted(needs[r["item"]]):
+            await self.clock.sleep_until(at)
+            for school, r in sorted(codes.items()):
                 if self.is_withdrawn(school):
                     self.count["codes held back"] += 1
                     self.note(what="held back", peer=school, item=r["item"])
                     continue
                 try:
                     reader, writer = await asyncio.wait_for(asyncio.open_connection(*self.where(school)), 5)
-                    writer.write(frame(HELLO, js(self.greeting(school))))
-                    await writer.drain()
-                    kind, body = await asyncio.wait_for(receive(reader), 10)
-                    if kind == HELLO and self.genuine_greeting(json.loads(body), expect=school):
+                    if await asyncio.wait_for(self.handshake(reader, writer, school), 10):
                         writer.write(frame(RELEASE, js(r)))
                         await writer.drain()
                         self.count["codes sent"] += 1
@@ -505,15 +541,9 @@ class Node:
             if self.is_withdrawn(c["dst"]):                 # its keys may be in a thief's hands
                 self.count["withdrawn skipped"] += 1
                 return
-            if not await put(HELLO, js(self.greeting(c["dst"]))):
+            peer = await self.handshake(reader, writer, c["dst"], send=put)
+            if peer is None:
                 return
-            kind, body = await receive(reader)
-            peer = json.loads(body)
-            if kind != HELLO or not self.genuine_greeting(peer, expect=c["dst"]):
-                self.count["refused at door"] += 1           # not the device it claims to be
-                self.note(what="refused", peer=c["dst"], why="bad greeting")
-                return
-            self.adopt(peer.get("withdrawn"), c["dst"])
             self.learn(peer.get("receipts"), c["dst"])
             if c["kind"] == "report":                       # the evening stop is for receipts only
                 return
@@ -666,7 +696,8 @@ class Node:
     # --- an attacker, to show the defences working ------------------------------------------
     async def intrude(self, target=None, every=20.0, rounds=None):
         """Every few seconds, try to plant a fake exam on a receiver, pretending to be the bus but
-        without its key. Every third round, flood the receiver with junk connections too."""
+        without its key: it answers the receiver's challenge, but signs with the wrong key. Every
+        third round, flood the receiver with junk connections too."""
         fake_key = Ed25519PrivateKey.generate()
         target = target or self.receivers[0]
         n = 0
@@ -678,17 +709,19 @@ class Node:
                     "published": self.clock.now(), "deadline": self.clock.now() + DAY,
                     "chunk_bytes": len(data), "chunks": [hashlib.sha256(data).hexdigest()]}
             m = {**body, "signature": fake_key.sign(canonical(body)).hex()}
-            hello = {"from": "bus", "to": target, "t": time.time()}
-            hello["sig"] = fake_key.sign(canonical(hello)).hex()          # the wrong key
             try:
                 reader, writer = await asyncio.open_connection(*self.where(target))
-                writer.write(frame(HELLO, js(hello)) + frame(MANIFEST, js(m)) + frame(CHUNK, PIECE.pack(0) + data)
-                             + frame(DONE, b""))
-                await writer.drain()
                 try:
+                    kind, raw = await asyncio.wait_for(receive(reader, limit=1024), 10)
+                    challenge = json.loads(raw).get("n") if kind == CHALLENGE else ""
+                    hello = {"from": "bus", "to": target, "echo": challenge, "withdrawn": None, "n": self.challenge()}
+                    hello["sig"] = fake_key.sign(canonical(hello)).hex()          # the wrong key
+                    writer.write(frame(HELLO, js(hello)) + frame(MANIFEST, js(m))
+                                 + frame(CHUNK, PIECE.pack(0) + data) + frame(DONE, b""))
+                    await writer.drain()
                     kind, _ = await asyncio.wait_for(receive(reader), 10)
                     accepted = kind not in (REJECT,)
-                except (asyncio.IncompleteReadError, ConnectionError, asyncio.TimeoutError):
+                except (asyncio.IncompleteReadError, ConnectionError, asyncio.TimeoutError, json.JSONDecodeError):
                     accepted = False                          # turned away at the door
                 self.note(what="ACCEPTED" if accepted else "turned away", peer=target, item=body["item"])
                 self.count["accepted" if accepted else "turned away"] += 1
@@ -699,13 +732,18 @@ class Node:
                 await self.flood(target)
 
     async def flood(self, target, connections=30):
-        """Open many connections at once that send junk, to try to keep the receiver busy."""
+        """Open many connections at once that send junk, to try to keep the receiver busy. A
+        connection counts as served if anything comes back after the junk, past the challenge."""
         async def one():
             try:
                 reader, writer = await asyncio.wait_for(asyncio.open_connection(*self.where(target)), 5)
                 writer.write(b"\x00\x00\x00\x10Hjunk junk junk!")
                 await writer.drain()
-                served = await asyncio.wait_for(reader.read(1), 8)
+                try:
+                    kind, _ = await asyncio.wait_for(receive(reader, limit=1024), 8)
+                except asyncio.IncompleteReadError:
+                    kind = None                               # closed at once, without a challenge
+                served = kind == CHALLENGE and await asyncio.wait_for(reader.read(1), 8)
                 writer.close()
                 return bool(served)
             except (OSError, asyncio.TimeoutError):

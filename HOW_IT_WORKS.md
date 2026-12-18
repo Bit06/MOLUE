@@ -63,7 +63,7 @@ Take an exam paper for one class level.
 5. **The receiver passes it on** to the schools that need it, over a fixed wireless link that
    works while the school has power (08:00 to 16:00).
 6. **The school checks it** and writes a signed **receipt**. The exam stays sealed: the school
-   can only open it on exam morning, when Oshodi sends a short release code (section 8).
+   can only open it on exam morning, when Oshodi sends it its own short release code (section 8).
 7. **The receipt travels back**: school to receiver at once, receiver to the bus on its next pass,
    bus to Oshodi when it is back in the evening. Oshodi typically hears about a delivery
    6.6 hours after it happened.
@@ -169,49 +169,57 @@ believe a school received an exam it never got.
 ## 8. Keeping exams secret until the exam
 
 Signatures stop changes, but not reading. Without sealing, anyone who stole a receiver could read
-the exam papers on it, and a school could open them days before the exam. Exams are now sealed
-with a key made of **two halves**, and both are needed to open them (`molue/net/seal.py`):
+the exam papers on it, and a school could open them days before the exam. Exams are sealed
+(`molue/net/seal.py`):
 
-1. **The arrival half** travels with the exam. Oshodi makes a random value for each exam and
-   locks a copy of it for every school that needs the exam, using that school's public key
-   (X25519). The locked copies go in the exam's signed manifest.
-2. **The release code** does not travel with the exam. It is 16 letters and digits, such as
-   `K7QD-3MXA-PL2W-9RTB`. Oshodi sends it to each school on exam morning, two hours before the
-   exam. In a real rollout it would go by SMS, which reaches most villages; a code this short can
-   be typed in by hand. In the demo it is a direct message from Oshodi, not carried by the bus.
+- Every exam has one random **exam key**, and every piece is scrambled with it (ChaCha20-Poly1305).
+- For each school that needs the exam, Oshodi locks a copy of the exam key that opens only with
+  **two things together**: the school's **private key** (X25519), which never leaves its device,
+  and the school's **own release code**. The locked copies travel in the exam's signed manifest.
+- The **release code** is 16 letters and digits, such as `K7QD-3MXA-PL2W-9RTB`. Every school gets a
+  different one. Oshodi sends it to that school alone on exam morning, two hours before the exam. In
+  a real rollout it would go by SMS, which reaches most villages; a code this short can be typed in
+  by hand. In the demo it is a direct message from Oshodi, not carried by the bus.
 
-Every piece of the exam is scrambled with the key made from both halves (ChaCha20-Poly1305).
-
-| Who has what | Arrival half | Release code | Can read the exam? |
+| Who has what | School's private key | That school's code | Can read the exam? |
 |---|---|---|---|
-| A thief with a receiver or the bus | locked copies only | no | No |
-| Someone who reads the SMS | no | yes | No |
-| The school, before exam morning | yes (its own copy) | no | No |
+| A thief with a receiver or the bus | no | no | No |
+| Someone who reads the school's SMS | no | yes | No |
+| The school, before exam morning | yes | no | No |
 | The school, on exam morning | yes | yes | **Yes** |
+| A thief with a stolen school device, after Oshodi withdraws it | yes | never sent; another school's code does not fit | No |
 
-The release code is signed by Oshodi, so a fake code is refused. The release time is written in
-the signed manifest, so the school office screen can show when each exam will open.
+The release code is signed by Oshodi for one school and one exam, so a fake code, or a code meant
+for another school, is refused. The release time is written in the signed manifest, so the school
+office screen can show when each exam will open.
 
-Pieces are scrambled the same way every time, so a piece shared by two versions of an exam is
-still sent only once. The cost is about 28 bytes per piece and 92 bytes per school per exam:
-nothing next to a 3 MB exam. The SMS is not carried by the bus, so it costs no Wi-Fi time.
+Pieces are scrambled the same way every time: the nonce (a number that must never be used twice
+with the same key for different data) is made from the exam key and the piece's own content. So a
+piece that two versions of an exam share is still sent only once, and two different pieces never
+share a nonce. The cost is about 28 bytes per piece and 92 bytes per school per exam: nothing next
+to a 3 MB exam. The SMS is not carried by the bus, so it costs no Wi-Fi time.
 
 The tests check that no receiver or bus ever holds a readable exam piece, that a school cannot
 open an exam before its code arrives, that it opens every exam once the code comes, that a forged
-code is refused, and that one school's key does not open another school's copy.
+code or another school's code is refused, and that one school's key does not open another school's
+copy.
 
 ### Only registered devices are let in
 
-Every bus, receiver, school and the depot has its own key pair, registered with Oshodi. Each
-time two devices connect, both sign a short greeting: who they are, who they are talking to, and
-the time. A device answers only if:
+Every bus, receiver, school and the depot has its own key pair, registered with Oshodi. When one
+device calls another:
 
-- the greeting is signed by a registered device,
-- it was made for this device (it cannot be passed on to another),
-- it is less than two minutes old (it cannot be recorded and played back later), and
-- that device is one that is supposed to send to it.
+1. The device being called sends a **challenge**: 16 random bytes, new every time.
+2. The caller sends its greeting: who it is, who it is calling, the challenge it was given, a
+   challenge of its own, and the list of withdrawn schools. **All of it** is signed with its key.
+3. The called device checks the greeting and replies with what it holds and its receipts, signed
+   over the caller's challenge.
 
-Anything else is turned away after one small message, before any work is done.
+A device answers only if the greeting is signed by a registered device that is supposed to send to
+it, was made for this device, and answers the challenge it has just sent. A recorded greeting is
+useless, because the next challenge is different. Nothing in a greeting or a reply can be changed on
+the way, because the signature covers all of it. No clock is involved, so a device whose clock has
+drifted still lets the right devices in. Anything else is turned away, before any work is done.
 
 ### Flooding: junk connections
 
@@ -252,17 +260,54 @@ In this project all keys are made by the planner, on one computer, for convenien
   Oshodi and registered. The private half never leaves the device.
 - **A replacement device** gets new keys; the old device's keys are withdrawn.
 
+### The security review (December 2026)
+
+The design above was attacked on purpose: replaying messages, reusing keys, wrong clocks, the time
+a withdrawal takes to spread, and what a stolen bus, receiver or school device could do. Each attack
+was first run against the code, then fixed, then turned into a test in `tests/test_attacks.py`.
+
+| # | What was wrong | What an attacker could do | Now |
+|---|---|---|---|
+| 1 | Every school got the **same release code** for an exam | Open exams on a stolen school device with any other school's SMS, although Oshodi had stopped sending it codes | **Fixed.** Each school has its own code, and its copy of the exam key needs that code |
+| 2 | A greeting's signature covered only who, to whom and when, and a greeting stayed valid for two minutes | Play a recorded greeting back within two minutes; or, as a fake receiver, tell the bus "I already have everything", so the bus sends nothing and its schools miss their files | **Fixed.** Challenge and reply; the whole greeting is signed |
+| 3 | The greeting check used each device's own clock | Nothing on purpose, but a roadside pole with no internet time whose clock drifts by two minutes would turn everyone away | **Fixed.** No clock is used |
+| 4 | A piece's nonce came from its number, not its content | Safe in the demo only because a changed piece gets a new number. In a real system, two versions of an exam would share nonces, and anyone holding both could learn how they differ | **Fixed.** The nonce comes from the content |
+| 5 | Messages after the greeting are not signed one by one | Someone in the middle of the Wi-Fi link could cut or garble a session. They cannot plant files, receipts, codes or lists, which are all signed or hashed on their own | **Not fixed**; see below |
+| 6 | A withdrawal reaches a receiver only when the bus brings it | For up to about a day, a stolen school device can still receive lessons and videos. Not exams: Oshodi stops its codes at once | **Accepted**: those files are not secret |
+| 7 | A message could be up to 64 MB | Make a device hold 64 MB per connection | **Fixed.** 4 MB, more than any real piece or manifest |
+
+What already held and is still tested: forged or changed files, receipts, codes and withdrawal lists
+are refused; an old withdrawal list cannot replace a newer one; a code for one exam does not open
+another; damaged pieces are caught.
+
+**After the fixes,** the whole network was run for three simulated days at normal speed, with an
+intruder, a flood, 0.2% damaged pieces and one school withdrawn halfway. Results: 135 of 136
+expected deliveries made, none extra; the intruder was turned away 54 times and accepted 0; 0 of
+540 flood connections were served; all 10 exams opened on time; 0 arrivals at the withdrawn school
+after its withdrawal; 0 errors. The one missed delivery was traced: the bus ran out of time on its
+last stop at receiver 1 while sending its last file (118 of 215 pieces arrived, and they are kept
+for the next pass). The same run on the code before the review made all 136, so this is a window
+cut close, made worse by random damaged pieces that must be sent again, not a security fault.
+
 ### What is still not protected
 
+- **Messages after the greeting** (finding 5). A real rollout should run the links over WPA3 Wi-Fi
+  or TLS 1.3 with each device's certificate, which signs every message. Building that was beyond
+  this project; the end-to-end signatures already stop anyone planting content.
+- **A withdrawn school that feeds another school** cuts that school off too, until a new device is
+  installed. That is the safe choice, but the second school needs another route meanwhile.
+- **The ministry's signing key** is a single point of failure: whoever holds it can sign anything.
+  It must be kept offline (below).
 - **Lessons and videos are not sealed.** They are not secret, so sealing them would add work for no
   gain.
 - **A school can share an exam after it opens.** Once the code arrives two hours before the exam,
   a dishonest teacher could leak it. No technology fixes that; it shortens the window to two hours.
 - **Radio jamming.** Someone could drown the Wi-Fi with noise. That needs a stronger radio or a
   different channel, not software.
-- **Nothing here has been checked by a security expert.** The methods are standard (Ed25519,
-  X25519, ChaCha20-Poly1305, SHA-256, from the `cryptography` library), but the design has not been
-  reviewed.
+- **The review was not independent.** It was done with an AI assistant, using standard methods
+  (Ed25519, X25519, ChaCha20-Poly1305, HKDF, SHA-256, from the `cryptography` library). It found and
+  fixed real problems, but a review by a security specialist would still be worth having before any
+  real use.
 
 ---
 
@@ -370,14 +415,14 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `molue/metrics.py` | The scores, and what Oshodi learns from receipts |
 | `experiments.py`, `plots.py` | Runs every experiment and draws the figures |
 | `molue/net/plan.py` | Plans the network version, signs and seals files, makes keys |
-| `molue/net/node.py` | One device: greetings and door limits, receiving, checking, choosing, sending, receipts, exam codes, withdrawn keys |
-| `molue/net/seal.py` | Sealing exams with two halves, release codes, opening |
+| `molue/net/node.py` | One device: challenge handshake and door limits, receiving, checking, choosing, sending, receipts, exam codes, withdrawn keys |
+| `molue/net/seal.py` | Sealing exams: one exam key, locked for each school with its key and its own code |
 | `molue/net/dashboard.py`, `molue/net/web/` | The live dashboard, which can also play back a recording |
 | `record_replay.py` | Records one run of the network version for the website |
 | `long_run.py` | Runs the network version for ten days and compares it with the simulator |
 | `site/`, `build_site.py`, `.github/workflows/pages.yml` | The website: front page, recording, how it is built and published |
 | `web/` | The 3D map of the route |
-| `tests/` | 83 automatic checks |
+| `tests/` | 93 automatic checks; `test_attacks.py` holds the security review's attacks |
 | `LICENSE`, `CITATION.cff` | MIT licence; how to cite the work |
 | `paper/molue.tex`, `paper/molue.pdf` | The research paper (IEEE format), built with Tectonic; figures from `results/` |
 | `paper/make_pages.py`, `site/paper/` | The paper's page on the website, as page images |

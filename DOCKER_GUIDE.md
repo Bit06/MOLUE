@@ -80,10 +80,11 @@ genuinely lost, and the next pass genuinely has to carry it again.
 
 ### 3.3 The protocol, step by step
 
-1. **Hello.** The sender sends a greeting signed with its own key: who it is, who it is talking to
-   and the time, plus the newest list of withdrawn schools. The receiver checks it (3.4c), answers
-   with its own signed greeting, and says what it already holds: each file's newest complete
-   version and short names of the pieces it has.
+1. **Hello.** The receiver sends a random challenge. The sender answers with a greeting signed
+   with its own key: who it is, who it is talking to, the challenge, a challenge of its own and the
+   newest list of withdrawn schools. The receiver checks it (3.4c) and answers with its own signed
+   greeting, which says what it already holds: each file's newest complete version and short names
+   of the pieces it has.
 2. **Choose.** The sender ranks what the receiver lacks with the MOLUE scheduler (value per byte,
    adjusted for deadlines and how many visits are left) and picks the best file.
 3. **Manifest.** The sender sends the file's signed manifest: name, version, deadline and the SHA-256
@@ -106,15 +107,16 @@ leave, and the signing key never needs to be on the bus or a pole.
 
 ### 3.4b Exams are sealed until exam morning
 
-Each exam is scrambled with a key made of two halves (`molue/net/seal.py`):
+Each exam is scrambled with its own exam key (`molue/net/seal.py`). For every school that needs it,
+a copy of that key travels with the exam, locked so that it opens only with **both** the school's
+private key and the school's own release code. The bus and receivers carry only scrambled pieces
+and locked copies.
 
-- **The arrival half** travels with the exam, locked separately for every school that needs it
-  with that school's public key. The bus and receivers carry only scrambled pieces and locked
-  copies.
-- **The release code**, 16 letters and digits such as `K7QD-3MXA-PL2W-9RTB`, stays at Oshodi. The
-  depot sends it to each school `MOLUE_RELEASE_HOURS` before the exam (2 hours by default). In
-  reality this would be an SMS; in the demo it is a direct message from the depot, not carried by
-  the bus. The code is signed by Oshodi, so a fake one is refused.
+- **The release code**, 16 letters and digits such as `K7QD-3MXA-PL2W-9RTB`, is different for every
+  school and stays at Oshodi. The depot sends each school its own code `MOLUE_RELEASE_HOURS` before
+  the exam (2 hours by default). In reality this would be an SMS; in the demo it is a direct message
+  from the depot, not carried by the bus. The code is signed by Oshodi for that school, so a fake
+  code, or another school's, is refused.
 
 A school with the exam but not the code keeps it sealed, and the School office screen says when
 the code is due. **Why:** a stolen receiver reveals nothing, and a school cannot open an exam days
@@ -124,10 +126,11 @@ early. With the default 2 hours, codes for the demo's exams fall after a 3-day r
 ### 3.4c Only registered devices are let in
 
 Every device has its own key pair; the planner writes them to `device_keys.json` and the public
-halves into the plan. Each greeting is signed and names the sender, the device it is meant for and
-the time. A device answers only a greeting signed by a registered device that is allowed to send to
-it, made for itself and less than two minutes old. Anything else is turned away after one short
-reply.
+halves into the plan. The device being called first sends a random challenge; the caller's
+greeting names itself, the device it is meant for and that challenge, and all of it is signed. A
+device answers only a greeting signed by a registered device that is allowed to send to it, made
+for itself, and answering the challenge it has just sent, so a recorded greeting cannot be played
+back. No clock is involved. Anything else is turned away.
 
 **Flooding:** a connection must greet within 5 seconds and may not send more than 16 KB in its
 greeting; at most 16 connections may wait at the door; an address that fails three times in a
@@ -333,16 +336,19 @@ Pushing to GitHub publishes it.
 .venv\Scripts\python -m pytest
 ```
 
-83 checks, about three minutes. The 16 in `tests/test_net.py` cover the network version: files reach
+93 checks, about three minutes. The 16 in `tests/test_net.py` cover the network version: files reach
 schools as the simulator predicts, every stored piece matches its signed hash, damaged pieces are
 resent, a changed manifest fails its signature check, a cut connection keeps the pieces that
 arrived, and the clock runs at the right speeds. For security they check that the intruder is
 turned away at the door and none of its flood is served; that greetings with the wrong key, for
-the wrong device or too old are refused, and a failing address is blocked; that receipts reach
+the wrong device or answering an old challenge are refused, and a failing address is blocked; that receipts reach
 Oshodi, are true, and are refused if changed or signed by anyone else; that no receiver or bus ever
 holds a readable exam piece; that an exam stays sealed until its code arrives and a forged code is
 refused; that one school's key does not open another's copy; and that a withdrawn school's list
-spreads to every device, after which the school gets no files, receipts or codes.
+spreads to every device, after which the school gets no files, receipts or codes. The 10 in
+`tests/test_attacks.py` run the attacks from the security review (HOW_IT_WORKS.md, section 8):
+another school's code, a played-back greeting, a changed reply, a fake receiver, clocks that
+disagree, shared nonces, oversized messages and an old withdrawal list.
 
 ---
 
@@ -351,7 +357,7 @@ spreads to every device, after which the school gets no files, receipts or codes
 | File | What it does |
 |---|---|
 | `molue/net/plan.py` | Builds the world with the simulator, signs every file, writes `plan.json` and `manifests.json` |
-| `molue/net/seal.py` | Seals each exam with a two-half key: an arrival half locked for each school, and an exam-morning release code |
+| `molue/net/seal.py` | Seals each exam with its own key, locked for each school with that school's key and its own exam-morning code |
 | `molue/net/common.py` | The shared clock, link speed curve, message format and a tiny web server |
 | `molue/net/node.py` | One device: storing, checking, choosing and sending files, plus the intruder |
 | `molue/net/dashboard.py` | Serves the web page and gathers every device's status |
@@ -361,6 +367,7 @@ spreads to every device, after which the school gets no files, receipts or codes
 | `compose.yaml` | Lists the containers and their limits: 96 MB of memory and half a processor core each |
 | `.dockerignore` | Sends Docker only `molue/`, `data/road.json` and `wheels/` |
 | `tests/test_net.py` | The network tests |
+| `tests/test_attacks.py` | The attacks from the security review |
 
 ---
 

@@ -227,15 +227,21 @@ separate seeds.
 \subsection{Security}
 In the network implementation, every manifest is signed at Oshodi with Ed25519~\cite{rfc8032}, so a
 receiver rejects planted or altered files, and chunk hashes catch damaged pieces. Every device has
-its own key and signs a short greeting naming itself, its peer and the time; unregistered, misdirected
-or stale greetings are refused, and connection limits stop floods. Exams are encrypted with
-ChaCha20-Poly1305~\cite{rfc8439} under a key derived with HKDF~\cite{rfc5869} from two halves: one is
-locked for each school with X25519~\cite{rfc7748} and travels with the exam; the other is a short
-release code sent by Oshodi, standing in for an SMS, two hours before the exam. Neither the bus nor
-a receiver can read an exam, and a school cannot open one early. Schools sign delivery receipts that
-travel back to Oshodi, and a signed list withdraws the keys of a stolen school device. These
-mechanisms follow the goals of Bundle Protocol Security~\cite{rfc9172} but are implemented
-directly; the design has not been independently reviewed.
+its own key. The called device sends a random challenge, and the caller answers with a greeting
+signed in full over it; the reply is signed over the caller's own challenge. Unregistered,
+misdirected or replayed greetings are refused without relying on device clocks, and connection
+limits stop floods. Exams are encrypted with ChaCha20-Poly1305~\cite{rfc8439} under a random exam
+key. Each school's copy of that key is locked with a key derived with HKDF~\cite{rfc5869} from an
+X25519~\cite{rfc7748} exchange with the school's key and the school's own release code, sent by
+Oshodi, standing in for an SMS, two hours before the exam. Neither the bus nor a receiver can read
+an exam, a school cannot open one early, and a stolen school device whose keys are withdrawn never
+receives its code. Schools sign delivery receipts that travel back to Oshodi, and a signed list
+withdraws the keys of a stolen device. These mechanisms follow the goals of Bundle Protocol
+Security~\cite{rfc9172} but are implemented directly. An attack-focused review of the
+implementation found and fixed four flaws: a release code shared by all schools, greetings that
+could be replayed within two minutes and whose contents were unsigned, a dependence on device
+clocks, and a nonce derived from a piece's index rather than its content. Messages after the
+greeting are not individually authenticated; a deployment should add link-layer or TLS protection.
 
 \subsection{Experimental Method}
 A discrete-event simulator generates each 21-day world, its trips, signal and files, before any
@@ -412,8 +418,8 @@ content reproduced the simulator's deliveries over ten simulated days.
 This is a simulation study. The radio model, content volumes, class weights and failure rates are
 assumptions, tested across ranges but not measured; the receivers and schools are hypothetical; and
 no hardware was deployed. The network implementation shares the simulator's link model, so it
-validates the software and protocol, not the radio. The security design has not been reviewed by
-specialists. Only one bus and one route were studied.
+validates the software and protocol, not the radio. The security review was not independent and
+should be repeated by specialists. Only one bus and one route were studied.
 
 \subsection{Future Work}
 The next steps are to measure contact durations and throughput with real equipment on a bus, to

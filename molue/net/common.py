@@ -60,7 +60,8 @@ class Curve:
 
 # --- messages ----------------------------------------------------------------------
 HEAD = struct.Struct("!IB")
-HELLO, MANIFEST, CHUNK, DONE, RESULT, REJECT, POLL, RECEIPTS, RELEASE = (ord(c) for c in "HMCDRXPTS")
+HELLO, MANIFEST, CHUNK, DONE, RESULT, REJECT, POLL, RECEIPTS, RELEASE, CHALLENGE = (ord(c) for c in "HMCDRXPTSN")
+LIMIT = 4_000_000          # largest message after the greeting: a piece, a manifest or a list of receipts
 PIECE = struct.Struct("!I")
 
 
@@ -72,7 +73,7 @@ def js(obj) -> bytes:
     return json.dumps(obj, separators=(",", ":")).encode()
 
 
-async def receive(reader: asyncio.StreamReader, limit=64_000_000):
+async def receive(reader: asyncio.StreamReader, limit=LIMIT):
     n, kind = HEAD.unpack(await reader.readexactly(HEAD.size))
     if n > limit:
         raise ConnectionError("message too large")

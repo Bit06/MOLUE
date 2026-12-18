@@ -11,8 +11,8 @@ Two files are written:
 - manifests.json, read only by the depot: every file's signed manifest. Signing happens here,
   before the network starts, as a ministry would sign files before handing them to the depot.
   It also holds each exam's secret key, which only the depot needs, to seal the pieces.
-- oshodi.json, read only by the depot: each exam's signed release code, sent to schools on exam
-  morning, and the signed lists of withdrawn school keys, with when each takes effect.
+- oshodi.json, read only by the depot: each school's own signed release code for each exam, sent
+  on exam morning, and the signed lists of withdrawn school keys, with when each takes effect.
 - device_keys.json: each device's private keys. Every device signs its greeting with its own key;
   schools also sign receipts with it, and have a second key for opening exams.
 """
@@ -101,7 +101,7 @@ def make_plan(seed=2, days=3, receivers=3, scale=SCALE, speed=SPEED, start_in=25
     def digest(cid, file_key=None):
         if cid not in hashes:
             data = chunk_bytes(seed, cid, size)
-            hashes[cid] = hashlib.sha256(seal.seal_piece(file_key, cid, data) if file_key else data).hexdigest()
+            hashes[cid] = hashlib.sha256(seal.seal_piece(file_key, data) if file_key else data).hexdigest()
         return hashes[cid]
 
     def signed(body):
@@ -110,14 +110,15 @@ def make_plan(seed=2, days=3, receivers=3, scale=SCALE, speed=SPEED, start_in=25
     items, manifests, releases = [], {}, {}
     for it in world.items.values():
         versions = []
-        # Exams are sealed with a key made of two halves: the arrival half, locked separately for
-        # each school that needs it, and a release code, sent to the schools on exam morning.
-        file_key = arrival = None
+        # Exams are sealed with one exam key. Each school's copy of it is locked with that school's
+        # key and that school's own release code, sent to it alone on exam morning.
+        file_key = codes = None
         if it.cls == "exam":
-            arrival, code = seal.new_file_key(), seal.new_code()
-            file_key = seal.exam_key(arrival, code)
+            file_key = seal.new_file_key()
             release_at = max(v.deadline for v in it.versions) - release_lead
-            releases[it.id] = signed({"item": it.id, "code": seal.format_code(code), "at": release_at})
+            codes = {s.id: seal.new_code() for s in world.schools if it.wanted_by(s)}
+            releases[it.id] = {s: signed({"item": it.id, "school": s, "code": seal.format_code(c), "at": release_at})
+                               for s, c in codes.items()}
         for v in it.versions:
             order = sorted(v.chunks)
             body = {"item": it.id, "cls": it.cls, "weight": it.weight, "level": it.level, "version": v.number,
@@ -126,8 +127,7 @@ def make_plan(seed=2, days=3, receivers=3, scale=SCALE, speed=SPEED, start_in=25
             if file_key:
                 body["sealed"] = True
                 body["release_at"] = release_at
-                body["keys"] = {s.id: seal.lock(arrival, seal.public_hex(open_keys[s.id]))
-                                for s in world.schools if it.wanted_by(s)}
+                body["keys"] = {s: seal.lock(file_key, seal.public_hex(open_keys[s]), c) for s, c in codes.items()}
             manifests[f"{it.id}/{v.number}"] = {**body, "ids": order,
                                                 "signature": key.sign(canonical(body)).hex(),
                                                 **({"file_key": file_key.hex()} if file_key else {})}

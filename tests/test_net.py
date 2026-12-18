@@ -118,12 +118,11 @@ def test_receiver_keeps_good_pieces_and_names_the_bad_ones(tmp_path):
     from molue.net.plan import chunk_bytes
 
     async def go():
-        node = Node("receiver-1", plan, tmp_path / "data")
+        node = device("receiver-1", plan, tmp_path)
         server = await asyncio.start_server(node.incoming, "127.0.0.1", 0)
         port = server.sockets[0].getsockname()[1]
         r, w = await asyncio.open_connection("127.0.0.1", port)
-        w.write(frame(HELLO, js(bus.greeting("receiver-1"))))
-        await receive(r)
+        assert await bus.handshake(r, w, "receiver-1")
         w.write(frame(MANIFEST, js(m)))
         for i, cid in enumerate(ids):
             data = chunk_bytes(plan["seed"], cid, plan["chunk_real"])
@@ -149,11 +148,10 @@ def test_a_cut_connection_keeps_what_arrived(tmp_path):
     from molue.net.plan import chunk_bytes
 
     async def go():
-        node = Node("receiver-1", plan, tmp_path / "data")
+        node = device("receiver-1", plan, tmp_path)
         server = await asyncio.start_server(node.incoming, "127.0.0.1", 0)
         r, w = await asyncio.open_connection("127.0.0.1", server.sockets[0].getsockname()[1])
-        w.write(frame(HELLO, js(bus.greeting("receiver-1"))))
-        await receive(r)
+        assert await bus.handshake(r, w, "receiver-1")
         w.write(frame(MANIFEST, js(m)))
         for i in range(3):
             w.write(frame(CHUNK, PIECE.pack(i) + chunk_bytes(plan["seed"], ids[i], plan["chunk_real"])))
@@ -228,8 +226,9 @@ def test_a_school_cannot_open_another_schools_copy_or_swap_keys(tmp_path):
     m.pop("ids"), m.pop("file_key")
     a, b = sorted(m["keys"])[:2]
     other = device(b, plan, tmp_path)
+    code = b"\0" * 10
     with pytest.raises(InvalidTag):
-        seal.unlock(m["keys"][a], other.opener)               # b's key does not open a's copy
+        seal.unlock(m["keys"][a], other.opener, code)         # b's key does not open a's copy
     assert other.genuine(m)
     swapped = {**m, "keys": {**m["keys"], b: m["keys"][a]}}
     assert not other.genuine(swapped)                       # the locked keys are signed
@@ -247,14 +246,14 @@ def test_an_exam_waits_for_its_code_and_a_forged_code_is_refused(tmp_path):
         from molue.net import seal
         from molue.net.plan import chunk_bytes
         key = bytes.fromhex(manifests[f"{m['item']}/{m['version']}"]["file_key"])
-        me.store.put(h, seal.seal_piece(key, cid, chunk_bytes(plan["seed"], cid, plan["chunk_real"])))
+        me.store.put(h, seal.seal_piece(key, chunk_bytes(plan["seed"], cid, plan["chunk_real"])))
     me.store.add_manifest(m)
     me.finished(m, "receiver-1")
     assert m["item"] in me.waiting and m["item"] not in me.opened
-    real = oshodi["releases"][m["item"]]
+    real = oshodi["releases"][m["item"]][school]
     forged = {**real, "code": seal.format_code(seal.new_code())}
     forged["signature"] = Ed25519PrivateKey.generate().sign(
-        canonical({k: forged[k] for k in ("item", "code", "at")})).hex()
+        canonical({k: forged[k] for k in ("item", "school", "code", "at")})).hex()
     me.take_code(forged)
     assert me.count["fake codes"] == 1 and m["item"] not in me.opened
     me.take_code(real)
@@ -265,13 +264,13 @@ def test_unknown_devices_are_turned_away_and_a_failing_address_is_blocked(tmp_pa
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     plan, _, _ = setup(tmp_path)
     receiver, bus = device("receiver-1", plan, tmp_path), device("bus", plan, tmp_path)
-    assert receiver.genuine_greeting(bus.greeting("receiver-1"))
-    assert not receiver.genuine_greeting(bus.greeting("receiver-2"))           # meant for another device
-    old = {**bus.greeting("receiver-1"), "t": 0}
-    assert not receiver.genuine_greeting(old)                                    # too old: a replay
-    fake = {"from": "bus", "to": "receiver-1", "t": __import__("time").time()}
+    n = receiver.challenge()
+    assert receiver.genuine_greeting(bus.greeting("receiver-1", n), n)
+    assert not receiver.genuine_greeting(bus.greeting("receiver-2", n), n)       # meant for another device
+    assert not receiver.genuine_greeting(bus.greeting("receiver-1", n), receiver.challenge())   # an old one
+    fake = {"from": "bus", "to": "receiver-1", "echo": n}
     fake["sig"] = Ed25519PrivateKey.generate().sign(canonical(fake)).hex()
-    assert not receiver.genuine_greeting(fake)                                   # the wrong key
+    assert not receiver.genuine_greeting(fake, n)                                # the wrong key
     for _ in range(3):
         receiver.strike("10.0.0.9")
         receiver.strike("127.0.0.1")
@@ -286,7 +285,7 @@ def test_withdrawn_keys_spread_and_shut_the_school_out(short_run):
         if n.role in ("bus", "receiver"):
             assert n.withdrawn and WITHDRAWN in n.withdrawn["schools"]
     gone = nodes[WITHDRAWN]
-    released = {r["item"]: r["at"] for r in depot.releases.values()}
+    released = {item: min(r["at"] for r in codes.values()) for item, codes in depot.releases.items()}
     assert all(released[item] < WITHDRAWN_AT for item in gone.codes)            # no codes after it
     # Once the device that feeds it has the list, the school gets nothing more (one file already
     # on its way may finish).
