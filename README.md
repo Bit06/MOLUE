@@ -407,6 +407,20 @@ with colours adjusted and open sea repainted. The map uses
 This engine was written from scratch. An earlier prototype in this project was based on
 [arasydafa/dtn-crypto](https://github.com/arasydafa/dtn-crypto) (MIT); none of its code is used here.
 
+## The paper
+
+[paper/molue.pdf](paper/molue.pdf) is a six-page write-up in the IEEE conference format:
+introduction, related work, design and method, results, and conclusion with limits. Every number
+in it comes from `results/` or the network runs above. To rebuild it, run `tectonic molue.tex` in
+`paper/`, or upload that folder to Overleaf. The figures are read from `results/`. It can also be
+read on the website, at [bit06.github.io/MOLUE/paper/](https://bit06.github.io/MOLUE/paper/).
+
+## The video
+
+[video/SCRIPT.md](video/SCRIPT.md) is the script and shot list for a short video.
+`python video/record_clips.py` records its screen clips from the website (it needs
+`pip install playwright` and `python -m playwright install ffmpeg`, and uses Microsoft Edge).
+
 ## Licence and citation
 
 The code and documents are released under the [MIT licence](LICENSE): anyone may use, change and

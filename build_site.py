@@ -6,6 +6,7 @@
     _site/map/             the 3D map (web/)
     _site/network/         the network dashboard (molue/net/web/), playing the recorded run
                            from site/network/replay/ (made by record_replay.py)
+    _site/paper/           the paper: page images (paper/make_pages.py) and paper/molue.pdf
 
 Nothing is generated or changed: the files are only copied. Everything is static, so any free
 static host can serve it.
@@ -26,6 +27,7 @@ def main():
     shutil.copytree(ROOT / "site", OUT)                         # front page and the recording
     shutil.copytree(ROOT / "web", OUT / "map")
     shutil.copytree(ROOT / "molue" / "net" / "web", OUT / "network", dirs_exist_ok=True)
+    shutil.copy2(ROOT / "paper" / "molue.pdf", OUT / "paper" / "molue.pdf")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"_site: {sum(1 for f in OUT.rglob('*') if f.is_file())} files, {size / 1e6:.1f} MB")
 

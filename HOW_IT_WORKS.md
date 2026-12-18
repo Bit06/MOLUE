@@ -313,6 +313,18 @@ The site is published by GitHub Pages, which is free, never sleeps, and is tied 
 push to GitHub rebuilds it (`build_site.py` copies the files; `.github/workflows/pages.yml` publishes
 them).
 
+The site also has the paper at `paper/`: the six pages as images, which show on any phone, and the
+PDF to download. After the paper changes, `python paper/make_pages.py` remakes the images.
+
+### The video
+
+`video/SCRIPT.md` is the script and shot list for a short video (about 2 minutes 45 seconds).
+`python video/record_clips.py` serves the built site, opens Edge with Playwright, plays each shot
+(clicking the same buttons a person would) and saves it as a silent 1080p clip in `video/clips/`.
+The narration is recorded by hand and the two are put together in Clipchamp. The script was
+checked against the recorded clips, so every line describes what is on screen. The clips are
+large and are not stored on GitHub; run the script again to remake them.
+
 ---
 
 ## 11. What the results say
@@ -367,3 +379,6 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `web/` | The 3D map of the route |
 | `tests/` | 83 automatic checks |
 | `LICENSE`, `CITATION.cff` | MIT licence; how to cite the work |
+| `paper/molue.tex`, `paper/molue.pdf` | The research paper (IEEE format), built with Tectonic; figures from `results/` |
+| `paper/make_pages.py`, `site/paper/` | The paper's page on the website, as page images |
+| `video/SCRIPT.md`, `video/record_clips.py` | The video's script, and the program that records its screen clips |

@@ -1,0 +1,494 @@
+% MOLUE: research paper in the IEEE conference format.
+% Build: tectonic molue.tex   (or upload this folder to Overleaf)
+% Figures come from ../results (made by plots.py); every number is from results/ or the docs.
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,booktabs,amsmath,amssymb,cite,tikz,xcolor}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning,arrows.meta,fit,shapes.geometric}
+\graphicspath{{../results/}}
+
+% ---- Author details: fill in before submitting -----------------------------------------
+\newcommand{\authorname}{David Oloniyo}
+\newcommand{\authordept}{Department of Electrical and Information Engineering}
+\newcommand{\authoruni}{Covenant University}
+\newcommand{\authorcity}{Ota, Ogun State, Nigeria}
+\newcommand{\authoremail}{doloniyo.2203568@stu.cu.edu.ng}
+% ------------------------------------------------------------------------------------------
+
+\begin{document}
+\title{MOLUE: Scheduling School Content for Short\\ Wi-Fi Contacts on a Bus-Based Delay-Tolerant Network}
+
+\author{\IEEEauthorblockN{\authorname}
+\IEEEauthorblockA{\authordept, \authoruni\\ \authorcity\\ \authoremail}}
+
+\maketitle
+
+\begin{abstract}
+In rural Nigeria only about 23\% of people have Internet access, yet buses pass many unconnected
+villages every day. A bus can act as a \emph{data mule}: a roadside receiver collects files while
+the bus is in Wi-Fi range and relays them to nearby schools. Recent prototypes report that such
+contacts are often too short to move all pending data, so the order in which files are sent
+decides what schools receive. This paper presents MOLUE (Mobile Offline Learning for Underserved
+Education), a delivery protocol that combines resumable transfers, sending only the changed parts
+of updated files, and a scheduler that ranks files by value per byte adjusted for the number of
+bus visits left before each deadline. A discrete-event simulation of one coach on a real 233\,km
+route from Lagos to Ogbomoso, Nigeria, with 8 receivers and about 16 schools over 21 days,
+shows that MOLUE delivers 98.8\% of content value on time against 73.0\% for whole-file,
+oldest-first transfer, with every exam on time. Its margin over strict priority ordering is small
+on average (+0.3 points) but reaches +10.9 points on lecture videos and grows under heavy load
+and failures. A network implementation with one program per device, signed files, exams sealed
+until exam morning and an active attacker reproduced the simulator's deliveries: 347 of 349 over
+ten simulated days, none extra. The study is simulation-based; the receivers and schools are
+hypothetical and no hardware was tested.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Delay-tolerant networking, data mules, rural connectivity, contact scheduling, e-learning, simulation
+\end{IEEEkeywords}
+
+% =============================================================================================
+\section{Introduction}
+% =============================================================================================
+About 2.2 billion people were offline in 2025, and the gap between town and countryside is widest in
+Africa, where only 36\% of the population uses the Internet and urban use is 2.6 times rural
+use~\cite{itu2025}. In Nigeria, broadband penetration stood at 48.81\% in August 2025; more than
+45\% of the population lives in rural areas, where Internet access is about 23\% against 57\% in
+towns~\cite{ncc2025}. Schools in these areas receive lesson notes, notices and examination papers
+late, by hand, or not at all.
+
+Delay-tolerant networking (DTN) accepts that no end-to-end path may exist and instead stores data,
+carries it and forwards it when a contact occurs~\cite{fall2003,rfc9171}. Vehicles that already
+travel between towns and villages can serve as \emph{data mules}~\cite{shah2003}: DakNet showed in
+2004 that Wi-Fi radios on buses could give remote villages asynchronous connectivity at a fraction
+of the cost of a fixed link~\cite{pentland2004}. Recent work has revived the idea for rural
+education and public transport~\cite{abdeljabar2026tsm,abdeljabar2026iotj,baron2025}. A campus
+prototype reported that some stops are too short to move all pending data~\cite{abdeljabar2026tsm}.
+When a bus passes a receiver for about a minute, the question is no longer only \emph{whether}
+data can be carried, but \emph{which} data to send first.
+
+\subsection{Aim and Objectives}
+The aim of this work is to design and evaluate a delivery protocol that makes the best use of short
+Wi-Fi contacts between a bus and roadside receivers serving rural schools. The objectives are to:
+\begin{enumerate}
+\item model a realistic single-bus route, its contacts and its school content, including the ways
+      such a system can fail;
+\item design a protocol that keeps partial transfers, sends only the changed parts of updated files
+      and orders files by value and deadline;
+\item measure how much each part contributes, and how robust the result is to wrong assumptions,
+      failures and growing demand;
+\item check that real networked software behaves as the simulator predicts, with the security a
+      school system needs.
+\end{enumerate}
+
+\subsection{Contributions}
+\begin{itemize}
+\item A contact-aware scheduler that adapts the Apparent Tardiness Cost rule~\cite{vepsalainen1987}
+      to DTN contacts by counting slack in bus visits rather than seconds (Section~\ref{sec:design}).
+\item An evaluation over 30 simulated three-week worlds with separate tuning seeds, an ablation,
+      17 sensitivity tests, 12 failure scenarios and a capacity sweep (Section~\ref{sec:results}).
+\item A finding that matters for deployment: after files are sent in priority order, placement of
+      receivers at bus stops improves delivery more than a cleverer scheduler does.
+\item A networked implementation that reproduces the simulator's deliveries over ten simulated days,
+      with signed files, signed delivery receipts and exams sealed until exam morning.
+\end{itemize}
+The code, data and a recorded run are openly available~\cite{molue}. Section~\ref{sec:related}
+reviews related work, Section~\ref{sec:design} describes the system and method,
+Section~\ref{sec:results} presents results and Section~\ref{sec:conclusion} concludes.
+
+% =============================================================================================
+\section{Related Work}\label{sec:related}
+% =============================================================================================
+\subsection{Delay-Tolerant Networks and Data Mules}
+Fall's architecture for challenged internets introduced store-carry-forward as an overlay for
+networks without continuous connectivity~\cite{fall2003}; it is now standardised as the Bundle
+Protocol version~7~\cite{rfc9171}, with Bundle Protocol Security for integrity and
+confidentiality~\cite{rfc9172}. Shah \emph{et al.} modelled mobile ``MULEs'' that collect data from
+sparse sensors as they pass~\cite{shah2003}. These works establish the architecture; they do not
+address which data to send when a contact is too short.
+
+\subsection{Transport-Based DTN for Rural Areas and Education}
+DakNet mounted Wi-Fi access points on buses and motorcycles to connect village kiosks in India and
+Cambodia~\cite{pentland2004}. Abdeljabar and Alouini proposed a DTN learning platform that uses
+existing transport as data mules and tested a prototype on a university
+campus~\cite{abdeljabar2026tsm}. Abdeljabar, Zennaro and Alouini analysed informal public transport,
+such as minibus taxis, as data mules for rural connectivity, using mobility data from African
+cities~\cite{abdeljabar2026iotj}. Bar\'{o}n Sandoval and Radenkovic simulated educational content
+distribution in remote Amazonian regions and compared routing protocols such as Epidemic, MaxProp
+and PRoPHETv2~\cite{baron2025}. These studies show that transport-based DTN is feasible and focus on
+architecture, routing and mobility. MOLUE studies a different question: given one scheduled route
+and short contacts of uncertain length, which content should be sent in each contact, and how
+much do resumable and incremental transfers add?
+
+\subsection{Scheduling Under Deadlines}
+Ordering jobs to meet weighted deadlines is a classic scheduling problem. The Apparent Tardiness
+Cost (ATC) rule ranks jobs by weight per unit of processing time, discounted exponentially by
+slack~\cite{vepsalainen1987}. Earliest-deadline-first and shortest-job-first are common simpler
+baselines. MOLUE adapts ATC to a setting where ``processing'' happens only during contacts, so slack
+is measured in remaining visits, and where an unfinished transfer keeps partial value because it
+can be resumed.
+
+% =============================================================================================
+\section{System Design and Method}\label{sec:design}
+% =============================================================================================
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=5mm and 9mm,
+  box/.style={draw, rounded corners=2pt, minimum height=7mm, inner sep=3pt, align=center},
+  link/.style={-{Stealth[length=2mm]}, thick}]
+\node[box, fill=yellow!25] (depot) {Oshodi depot\\(publishes, signs)};
+\node[box, fill=yellow!25, right=of depot] (bus) {Bus\\(carries)};
+\node[box, right=of bus] (rx) {Roadside\\receiver};
+\node[box, below=7mm of rx, xshift=-10mm] (s1) {School};
+\node[box, below=7mm of rx, xshift=10mm] (s2) {School};
+\node[box, below=4mm of s2] (s3) {School};
+\draw[link] (depot) -- node[above, font=\scriptsize]{1 h} (bus);
+\draw[link] (bus) -- node[above, font=\scriptsize]{${\sim}$1 min} (rx);
+\draw[link] (rx) -- (s1); \draw[link] (rx) -- (s2); \draw[link] (s2) -- (s3);
+\draw[link, dashed, gray] (s1.west) -| node[pos=0.25, below, font=\scriptsize]{signed receipts, via the bus} (depot.south);
+\end{tikzpicture}
+\caption{MOLUE topology. Files leave Oshodi on the morning bus, cross to each roadside receiver
+during a short Wi-Fi contact, and continue over fixed wireless links to schools, some through a
+second school. Signed receipts travel the reverse path.}
+\label{fig:topology}
+\end{figure}
+
+\subsection{Scenario}
+One intercity coach leaves Oshodi terminal in Lagos at 06:30 each day, after an hour parked beside
+the depot's access point, and drives 233\,km via Ibadan and Oyo to Ogbomoso, returning the same
+day after a 45-minute rest. The road geometry is real, taken from OpenStreetMap and routed with
+OSRM~\cite{luxen2011}. Eight receivers on roadside poles lie between km~140 and Ogbomoso; two
+thirds are at bus stops, where the bus dwells about 90\,s on average (15\% of stops are skipped), and
+the bus passes the rest at about 60\,km/h. Each receiver serves one to three schools over fixed
+wireless links of 6--25\,Mbps, 30\% of them through another school (Fig.~\ref{fig:topology}).
+Schools have power from 08:00 to 16:00 and each link is down on 5\% of days. The bus breaks down on
+3\% of days; a spare covers three breakdowns in four, leaving two hours late. The receivers and
+schools are hypothetical; no real school is named or located.
+
+\subsection{Content}
+Four classes of content are published at Oshodi (Table~\ref{tab:content}). Sizes are log-normal.
+Exams are released four days before they are needed; notices are unplanned. An update rewrites
+5--40\% of a file's chunks (all of a video). Three updates are published a day.
+A quarter of items are for every school; the rest are for the schools that teach one of three
+class levels. In total about 0.5\,GB of new content is published per day.
+
+\begin{table}[t]
+\caption{Content Classes (Assumed)}
+\label{tab:content}
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Class & Weight & Items/day & Median size & Deadline \\
+\midrule
+Exam & 10 & 1 & 3\,MB & 96\,h \\
+Notice & 10 & 1 & 3\,MB & 48\,h \\
+Lesson & 3 & 6 & 40\,MB & 96\,h \\
+Lecture video & 1 & 1.5 & 60\,MB & 240\,h \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Radio and Link Model}
+Bus-to-receiver contacts use 2.4\,GHz 802.11n, 20\,MHz, one spatial stream~\cite{ieee80211}.
+Received SNR follows a log-distance model with path-loss exponent 2.9, 20\,dBm transmit power,
+12\,dB total antenna gain and a $-94$\,dBm noise floor, with log-normal shadowing of 4\,dB per pass
+and 2\,dB varying second by second. SNR maps to the MCS~0--7 rates, scaled by 55\% for MAC and TCP
+overhead; association takes 2--5\,s. Each contact therefore has a capacity curve, the cumulative
+bytes the link could carry, and no transfer can exceed it. The protocol's own manifest exchange and
+chunk hashes consume window time. Schedulers learn from past visits but never see how long the
+current contact will last.
+
+\subsection{Protocol}
+Files are split into 512\,KiB chunks. A manifest lists each chunk's SHA-256 hash, and devices store
+chunks by hash. Three mechanisms then act at every contact:
+\begin{itemize}
+\item \emph{Resume}: chunks that arrive are kept, so a file cut off when the bus leaves continues on
+      the next pass.
+\item \emph{Changed chunks only}: for an updated file, only chunks whose hash is new are sent.
+\item \emph{Scheduling}: candidate files are ranked by the rule below.
+\end{itemize}
+For a candidate file $j$ with weight $w_j$, remaining bytes $r_j$, number of schools $n_j$ it can
+still serve, and deadline $d_j$, let $\bar{c}$ be the mean bytes carried per past visit on this link
+and $g$ the typical time between visits. At time $t$,
+\begin{equation}
+s_j = \max\!\Bigl(0,\ \tfrac{d_j - t}{g} - \tfrac{r_j}{\bar{c}}\Bigr), \qquad
+u_j = \max\!\bigl(\epsilon,\ e^{-s_j/k}\bigr),
+\end{equation}
+where $s_j$ is the slack in visits, $k=6$ visits and $\epsilon=0.02$ is the value left after the
+deadline. With $p_j$ the empirical chance of finishing $j$ in one visit and $\rho=0.5$ the credit for
+a resumable partial transfer, the score is
+\begin{equation}
+\pi_j = \frac{w_j\, n_j\, u_j\, \bigl(p_j + (1-p_j)\rho\bigr)}{r_j},
+\end{equation}
+and files are sent in decreasing $\pi_j$. A file that is already late, or cannot finish before its
+deadline, keeps only the value $\epsilon$. The three settings $k$, $\epsilon$ and $\rho$ were tuned on
+separate seeds.
+
+\subsection{Security}
+In the network implementation, every manifest is signed at Oshodi with Ed25519~\cite{rfc8032}, so a
+receiver rejects planted or altered files, and chunk hashes catch damaged pieces. Every device has
+its own key and signs a short greeting naming itself, its peer and the time; unregistered, misdirected
+or stale greetings are refused, and connection limits stop floods. Exams are encrypted with
+ChaCha20-Poly1305~\cite{rfc8439} under a key derived with HKDF~\cite{rfc5869} from two halves: one is
+locked for each school with X25519~\cite{rfc7748} and travels with the exam; the other is a short
+release code sent by Oshodi, standing in for an SMS, two hours before the exam. Neither the bus nor
+a receiver can read an exam, and a school cannot open one early. Schools sign delivery receipts that
+travel back to Oshodi, and a signed list withdraws the keys of a stolen school device. These
+mechanisms follow the goals of Bundle Protocol Security~\cite{rfc9172} but are implemented
+directly; the design has not been independently reviewed.
+
+\subsection{Experimental Method}
+A discrete-event simulator generates each 21-day world, its trips, signal and files, before any
+protocol runs, so every method faces identical conditions. Results are averaged over 30 worlds
+(seeds 0--29) and reported as mean $\pm$ 95\% confidence interval; differences between methods are
+paired by world. The scheduler settings and the design changes in Section~\ref{sec:results} were
+chosen on separate seeds (1000--1009).
+
+The main metric is \emph{value on time}: the weighted share of (school, file) deliveries completed
+before the deadline. Per-class on-time rates and the \emph{worst-served school} are reported beside
+it, because a weighted average can hide a neglected class or school. Baselines are: the simplest
+design (whole files, oldest first, no resume or changed chunks); and, all with resume and changed
+chunks, oldest first (FIFO), earliest deadline first (EDF), smallest first, strict priority (class,
+then smallest), and value density (weight $\times$ demand per byte, no deadline).
+
+\subsection{Network Implementation}
+To check that the model is realistic, a separate implementation runs each device (depot, bus,
+three receivers, six schools and an intruder) as its own program, exchanging files over real TCP
+connections. Each connection is paced to the simulator's capacity curve for that second and closed
+when the bus leaves. File sizes are scaled down by a factor of 50 and time is accelerated (10$\times$
+in range, up to 600$\times$ between receivers). The devices run in 13 Docker containers or as one
+process, and their arrival times are compared with the simulator's for the same world.
+
+% =============================================================================================
+\section{Results and Discussion}\label{sec:results}
+% =============================================================================================
+\subsection{Main Comparison}
+Table~\ref{tab:main} compares the methods. Sending important files first is the largest single effect:
+every ordering that respects priority delivers all exams on time, against 75.8\% for the simplest
+design. MOLUE has the highest value on time and the best worst-served school. Its average lead over
+strict priority is small, +0.32$\pm$0.10 points, but it delivers +10.9$\pm$2.9 points more videos
+without delaying exams or lessons. Smallest-first delivers more videos (97.2\%) but fewer lessons
+(95.6\% against 98.2\%), because it lets small low-value files overtake larger lessons.
+
+\begin{table}[t]
+\caption{On-Time Delivery, Improved Design (\%, mean of 30 worlds)}
+\label{tab:main}
+\centering
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Method & Value & Exams & Lessons & Videos & Worst sch. \\
+\midrule
+Simplest (whole, oldest) & 73.0 & 75.8 & 73.8 & 85.2 & 22.2 \\
+FIFO & 82.5 & 85.5 & 83.8 & 99.3 & 46.8 \\
+EDF & 95.0 & 95.5 & 94.1 & 91.1 & 76.9 \\
+Smallest first & 97.8 & 100 & 95.6 & 97.2 & 87.4 \\
+Strict priority & 98.5 & 100 & 98.2 & 79.7 & 85.8 \\
+Value density & 98.6 & 100 & 97.8 & 89.7 & 88.4 \\
+\textbf{MOLUE} & \textbf{98.8} & \textbf{100} & \textbf{98.2} & 90.6 & \textbf{90.4} \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\footnotesize All except the first use resume and changed chunks. 95\% CI for MOLUE:
+value $\pm$0.3, videos $\pm$2.9, worst school $\pm$1.8.}
+\end{table}
+
+\subsection{Which Part Does the Work}
+Fig.~\ref{fig:ablation} adds and removes each mechanism. The scheduler alone lifts the simplest
+design from 73.0\% to 97.2\%. Resume alone adds 7.5 points and removes almost all wasted bytes
+(20.4\% to 0.1\%). Changed chunks alone add little, because most of the value is in new files rather
+than updates, but without them MOLUE loses 4.9 points on videos.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{1_ablation.pdf}
+\caption{Ablation: share of content value delivered on time when each mechanism is added to the
+simplest design or removed from MOLUE (mean and 95\% CI, 30 worlds).}
+\label{fig:ablation}
+\end{figure*}
+
+\subsection{Design Matters More Than a Cleverer Scheduler}
+The first design placed about one receiver in three at a bus stop, used 200\,MB videos, released
+exams two days ahead and had no spare bus. Under it, MOLUE delivered only 55.7\% of videos on time
+and 89.3\% of exams when one day in four had a breakdown. Four changes, chosen on the tuning seeds,
+raised these to 90.6\% and 100\%. Moving receivers to bus stops alone raised strict priority's
+videos from 51.1\% to 74.7\%, whereas replacing strict priority with MOLUE in the first design
+raised them only to 55.7\%. For a deployment, where receivers are placed is a larger lever than how
+files are ordered. When every receiver is at a stop, MOLUE and strict priority perform identically.
+
+\subsection{Sensitivity to the Assumptions}
+Seventeen assumptions, including file sizes, publishing rate, deadlines, update size, class weights,
+radio range, Wi-Fi efficiency, stop length and school power, were each set to a low and a high value.
+In every case MOLUE delivered at least 90\% of value on time and was never worse than strict
+priority. The result is most sensitive to whether the bus returns the same day, radio range, file
+sizes, publishing volume and receiver placement, and barely sensitive to stop length (45--180\,s),
+skipped stops, update size and school-link speed. Last-minute notices are the most exposed class:
+if the bus returns only the next day, 82\% arrive in time.
+
+\subsection{Failures}
+Five failures were added on top of the improved design at deliberately harsh rates
+(Fig.~\ref{fig:trouble}). Losing a receiver hurts most, because its schools have no other path:
+with 3 of 8 receivers stolen and replaced empty after a week, value on time falls to 89.3\% and
+exams to 91.7\%. Long traffic hold-ups barely matter, since most deadlines are days away. With
+1 piece in 100 damaged, the simplest design falls to 12.2\% because it restarts whole files, while
+MOLUE, which resends only the bad chunk, stays at 98.8\%. With all five failures at once, MOLUE
+delivers 81.9\% of value and 89.7\% of exams; the simplest design delivers 8.1\%. MOLUE's lead over
+strict priority grows from +0.3 to +1.5 points as conditions worsen. Adding a 64-byte signature to
+every manifest changed no average by more than about 0.1 points.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{5_when_things_go_wrong.pdf}
+\caption{Stress tests: on-time delivery with each failure added to the improved design, and all five
+together (mean and 95\% CI, 30 worlds). Rates are deliberately harsh, not forecasts.}
+\label{fig:trouble}
+\end{figure*}
+
+\subsection{How Much One Bus Can Carry}
+Fig.~\ref{fig:capacity} raises the daily volume from 0.25 to 3.2\,GB. Exams stay at 100\% throughout
+under both priority orderings. At 1\,GB a day, value on time is still 95.8\%, but the worst-served
+school falls to 72.6\%, and beyond that lessons and videos increasingly miss deadlines. Under heavy load the deadline
+term earns its place: at 1.6\,GB a day strict priority delivers 30.8\% of videos and MOLUE 58.5\%;
+at 2.1\,GB, 7.6\% against 35.5\%. Halving or quartering the usable Wi-Fi speed gives the same
+pattern: at a quarter, MOLUE still delivers every exam and 89.1\% of value, against 12.1\% for the
+simplest design.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{6_how_much_one_bus_carries.pdf}
+\caption{Capacity: on-time delivery as the content published per day grows (mean and 95\% CI,
+30 worlds). The dotted line marks the assumed 0.5\,GB/day.}
+\label{fig:capacity}
+\end{figure*}
+
+\subsection{Delivery Receipts}
+With signed receipts, Oshodi typically learns of a delivery 6.6\,h after it happens, because news
+waits for the next bus. By the evening after each deadline, every school Oshodi lists as missing a
+file really did miss it, and the list names 74.5\% of all misses (95.5\% when receivers are stolen),
+giving the ministry a reliable list of schools that need a paper delivered another way. Using receipts
+to plan what the bus loads made almost no difference (at most +0.02 points): the short roadside
+contacts, not loading, are the bottleneck.
+
+\subsection{Real Software Reproduces the Simulator}
+Table~\ref{tab:net} summarises three runs of the network implementation. Over three simulated days
+in Docker, it made all 143 deliveries the simulator expected and no others, typically within 16\,s.
+A second run tested the security mechanisms: the intruder was turned away 29 times in 29, none of
+its 270 junk connections was served, exams opened only after their release codes arrived, and a
+withdrawn school received nothing further. A ten-day run checked for drift: 347 of 349 deliveries
+were made, every day from day~2 to day~10 at 100\%; one file narrowly missed its contact and arrived
+on the next pass, 3.7\,h late, and the two missing deliveries were due on the last day.
+
+\begin{table}[t]
+\caption{Network Implementation Against the Simulator}
+\label{tab:net}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& Docker, 3 d & Docker, 2 d & Local, 10 d \\
+\midrule
+Expected deliveries made & 143/143 & 90/90 & 347/349 \\
+Deliveries not expected & 0 & 0 & 0 \\
+Typical time difference & 16\,s & 9\,s & 14\,s \\
+Intruder attempts refused & 47/47 & 29/29 & 189/189 \\
+Damaged pieces caught & 37 & 19 & 106 \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\footnotesize Local: all devices as one process on a laptop. Intruder attempts: fake files (3\,d) or
+fake sign-ins (2\,d, 10\,d). The 2-day run also withdrew one school's keys.}
+\end{table}
+
+% =============================================================================================
+\section{Conclusion}\label{sec:conclusion}
+% =============================================================================================
+When a bus is in range of a roadside receiver for about a minute, the order in which files are sent
+decides what rural schools receive. In simulation, sending by priority with resumable,
+incremental transfers raised the share of content value delivered on time from 73.0\% to over 97\%,
+with every exam on time. MOLUE's visit-aware scheduler adds a small average gain, mainly for videos
+and the worst-served school, and a larger one under heavy load and failures. Placing receivers at
+bus stops matters more than a cleverer scheduler. A networked implementation with signed and sealed
+content reproduced the simulator's deliveries over ten simulated days.
+
+\subsection{Limitations}
+This is a simulation study. The radio model, content volumes, class weights and failure rates are
+assumptions, tested across ranges but not measured; the receivers and schools are hypothetical; and
+no hardware was deployed. The network implementation shares the simulator's link model, so it
+validates the software and protocol, not the radio. The security design has not been reviewed by
+specialists. Only one bus and one route were studied.
+
+\subsection{Future Work}
+The next steps are to measure contact durations and throughput with real equipment on a bus, to
+study a second receiver in reach of each school against receiver theft, to model several buses
+and routes, and to carry the protocol over the standard Bundle Protocol~\cite{rfc9171}.
+
+\section*{Acknowledgment}
+AI assistance (Claude, Anthropic) was used in developing the software and drafting this paper. The
+author designed the study, directed the work and checked the results and text.
+
+% =============================================================================================
+\begin{thebibliography}{99}
+\bibitem{itu2025} International Telecommunication Union, ``Measuring digital development: Facts and
+Figures 2025,'' ITU, Geneva, Switzerland, Nov. 2025. [Online]. Available: https://www.itu.int/ff2025
+
+\bibitem{ncc2025} A. Maida, ``Leaving nobody behind: Leveraging regulatory advantages to bridge
+Nigeria's digital divide,'' Keynote address, Rural Connectivity Summit, Nigerian Communications
+Commission, Lagos, Nigeria, Oct. 22, 2025. [Online]. Available: https://ncc.gov.ng
+
+\bibitem{fall2003} K. Fall, ``A delay-tolerant network architecture for challenged internets,'' in
+\emph{Proc. ACM SIGCOMM}, Karlsruhe, Germany, 2003, pp. 27--34, doi: 10.1145/863955.863960.
+
+\bibitem{rfc9171} S. Burleigh, K. Fall, and E. Birrane, III, ``Bundle Protocol Version 7,'' IETF,
+RFC 9171, Jan. 2022.
+
+\bibitem{shah2003} R. C. Shah, S. Roy, S. Jain, and W. Brunette, ``Data MULEs: Modeling and analysis
+of a three-tier architecture for sparse sensor networks,'' \emph{Ad Hoc Netw.}, vol. 1, no. 2--3,
+pp. 215--233, Sep. 2003, doi: 10.1016/S1570-8705(03)00003-9.
+
+\bibitem{pentland2004} A. Pentland, R. Fletcher, and A. Hasson, ``DakNet: Rethinking connectivity in
+developing nations,'' \emph{Computer}, vol. 37, no. 1, pp. 78--83, Jan. 2004,
+doi: 10.1109/MC.2004.1260729.
+
+\bibitem{abdeljabar2026tsm} S. Abdeljabar and M.-S. Alouini, ``Bridging the educational divide: A
+delay-tolerant networking approach for equitable digital learning in rural areas,'' \emph{IEEE
+Technol. Soc. Mag.}, vol. 45, no. 1, pp. 97--108, Mar. 2026, doi: 10.1109/MTS.2026.3666145.
+
+\bibitem{abdeljabar2026iotj} S. Abdeljabar, M. Zennaro, and M.-S. Alouini, ``Delay-tolerant
+networking to extend connectivity in rural areas using public transport systems: Design and
+analysis,'' \emph{IEEE Internet Things J.}, vol. 13, no. 4, pp. 7639--7650, Feb. 2026,
+doi: 10.1109/JIOT.2025.3640016.
+
+\bibitem{baron2025} A. F. Bar\'{o}n Sandoval and M. Radenkovic, ``AmazonNetLink: Enabling education
+access in remote Amazonian regions through delay-tolerant networks,'' arXiv:2503.06246, Mar. 2025.
+
+\bibitem{vepsalainen1987} A. P. J. Vepsalainen and T. E. Morton, ``Priority rules for job shops with
+weighted tardiness costs,'' \emph{Manage. Sci.}, vol. 33, no. 8, pp. 1035--1047, Aug. 1987,
+doi: 10.1287/mnsc.33.8.1035.
+
+\bibitem{rfc9172} E. Birrane, III and K. McKeever, ``Bundle Protocol Security (BPSec),'' IETF,
+RFC 9172, Jan. 2022.
+
+\bibitem{luxen2011} D. Luxen and C. Vetter, ``Real-time routing with OpenStreetMap data,'' in
+\emph{Proc. 19th ACM SIGSPATIAL Int. Conf. Adv. Geogr. Inf. Syst.}, Chicago, IL, USA, 2011,
+pp. 513--516, doi: 10.1145/2093973.2094062.
+
+\bibitem{ieee80211} \emph{IEEE Standard for Information Technology---Telecommunications and
+Information Exchange Between Systems---Local and Metropolitan Area Networks---Specific
+Requirements---Part 11: Wireless LAN Medium Access Control (MAC) and Physical Layer (PHY)
+Specifications}, IEEE Std 802.11-2020, 2021.
+
+\bibitem{rfc8032} S. Josefsson and I. Liusvaara, ``Edwards-curve digital signature algorithm
+(EdDSA),'' IETF, RFC 8032, Jan. 2017.
+
+\bibitem{rfc8439} Y. Nir and A. Langley, ``ChaCha20 and Poly1305 for IETF protocols,'' IETF,
+RFC 8439, Jun. 2018.
+
+\bibitem{rfc5869} H. Krawczyk and P. Eronen, ``HMAC-based extract-and-expand key derivation function
+(HKDF),'' IETF, RFC 5869, May 2010.
+
+\bibitem{rfc7748} A. Langley, M. Hamburg, and S. Turner, ``Elliptic curves for security,'' IETF,
+RFC 7748, Jan. 2016.
+
+\bibitem{molue} D. Oloniyo, ``MOLUE: Mobile offline learning for underserved education,'' 2026.
+[Online]. Available: https://github.com/Bit06/MOLUE
+\end{thebibliography}
+
+\end{document}
