@@ -78,6 +78,9 @@ first.
 
 ## Putting it together in Clipchamp
 
+The full steps, with exact trim points for every clip, are in
+[EDITING_GUIDE.md](EDITING_GUIDE.md). In short:
+
 1. Open Clipchamp, start a new video, 16:9.
 2. Drag in the seven clips in order, then your voice recordings.
 3. Each clip opens with a few seconds of the page loading: trim that off the start (select the

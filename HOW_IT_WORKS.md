@@ -370,7 +370,21 @@ PDF to download. After the paper changes, `python paper/make_pages.py` remakes t
 (clicking the same buttons a person would) and saves it as a silent 1080p clip in `video/clips/`.
 The narration is recorded by hand and the two are put together in Clipchamp. The script was
 checked against the recorded clips, so every line describes what is on screen. The clips are
-large and are not stored on GitHub; run the script again to remake them.
+large and are not stored on GitHub; run the script again to remake them. `video/EDITING_GUIDE.md`
+gives the full editing steps: where each file is, how to record the voice, the exact trim points and
+speeds for each clip in Clipchamp, captions, export and upload.
+
+### The network in Packet Tracer
+
+`packet-tracer/DESIGN.md` designs the network MOLUE would run on, to be built in Cisco Packet
+Tracer. Each receiver and its schools form an island with no route to Oshodi or to each other,
+since the villages have no internet. The depot uses VLANs (staff, servers, bus yard, management)
+on a router-on-a-stick. Each site has its own Wi-Fi passphrase, the bus may reach only the store on
+each pole (an access list), schools may only read from the store (FTP accounts), routers are managed
+over SSH from one place, and each school's switch port accepts only its own device. A withdrawn
+school is shown as an access list on its receiver. Packet Tracer cannot carry and forward files by
+itself, so the demonstration carries one file from Oshodi to a school by hand, switching the bus's
+Wi-Fi from site to site.
 
 ---
 
@@ -429,3 +443,5 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `paper/molue.tex`, `paper/molue.pdf` | The research paper (IEEE format), built with Tectonic; figures from `results/` |
 | `paper/make_pages.py`, `site/paper/` | The paper's page on the website, as page images |
 | `video/SCRIPT.md`, `video/record_clips.py` | The video's script, and the program that records its screen clips |
+| `video/EDITING_GUIDE.md` | How to record the voice and edit the clips into the finished video |
+| `packet-tracer/DESIGN.md` | The network design for Cisco Packet Tracer |

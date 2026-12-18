@@ -427,6 +427,15 @@ read on the website, at [bit06.github.io/MOLUE/paper/](https://bit06.github.io/M
 [video/SCRIPT.md](video/SCRIPT.md) is the script and shot list for a short video.
 `python video/record_clips.py` records its screen clips from the website (it needs
 `pip install playwright` and `python -m playwright install ffmpeg`, and uses Microsoft Edge).
+[video/EDITING_GUIDE.md](video/EDITING_GUIDE.md) explains, step by step, how to record the voice-over,
+cut the clips in Clipchamp (with the exact trim points for each clip) and upload the result.
+
+## The network in Packet Tracer
+
+[packet-tracer/DESIGN.md](packet-tracer/DESIGN.md) is a design of the network MOLUE would run on, for
+Cisco Packet Tracer: the depot with VLANs, the bus, three receivers and six schools, with addressing,
+wireless, routing, access lists and port security, plus a hand-run demonstration of carrying a file.
+Packet Tracer has no delay-tolerant networking, so in the model the bus's role is played by hand.
 
 ## Licence and citation
 

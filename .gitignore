@@ -19,3 +19,5 @@ results/old_layout/
 # Website build output (made by build_site.py)
 _site/
 video/clips/
+video/voice/
+video/export/
