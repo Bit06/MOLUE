@@ -72,7 +72,7 @@ def main():
     (out / "plan.json").write_text(json.dumps(plan, separators=(",", ":")), encoding="utf-8")
     body = json.dumps({"settings": settings, "frames": frames}, separators=(",", ":"))
     # Stored compressed (36 MB becomes about 3 MB); the page unpacks it in the browser.
-    (out / "frames.json.gz").write_bytes(gzip.compress(body.encode(), 9))
+    (out / "frames.json.gz").write_bytes(gzip.compress(body.encode(), 9, mtime=0))   # same bytes for the same run
     print(f"{len(frames)} frames, {len(body) / 1e6:.1f} MB, {(out / 'frames.json.gz').stat().st_size / 1e6:.1f} MB compressed")
 
 

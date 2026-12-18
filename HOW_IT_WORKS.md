@@ -352,7 +352,9 @@ Both can be seen online at **https://bit06.github.io/MOLUE/**, with no installat
   website shows a **recording** of one real run instead. `record_replay.py` starts the devices on a
   laptop, saves what the dashboard receives once a second, and the dashboard plays it back with
   pause, speed and a time slider. Nothing in the recording is edited. The page says plainly that
-  it is a recording, and the run can be repeated live from the code.
+  it is a recording, and the run can be repeated live from the code. The recording was made
+  again after the security review (18 December 2026), so it shows the new greeting; at its end
+  it matches the check above: 135 of 136 deliveries, 0 intruders accepted, 10 exams opened.
 
 The site is published by GitHub Pages, which is free, never sleeps, and is tied to the code. Each
 push to GitHub rebuilds it (`build_site.py` copies the files; `.github/workflows/pages.yml` publishes
