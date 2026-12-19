@@ -432,10 +432,18 @@ cut the clips in Clipchamp (with the exact trim points for each clip) and upload
 
 ## The network in Packet Tracer
 
-[packet-tracer/DESIGN.md](packet-tracer/DESIGN.md) is a design of the network MOLUE would run on, for
-Cisco Packet Tracer: the depot with VLANs, the bus, three receivers and six schools, with addressing,
-wireless, routing, access lists and port security, plus a hand-run demonstration of carrying a file.
-Packet Tracer has no delay-tolerant networking, so in the model the bus's role is played by hand.
+![The network in Cisco Packet Tracer](packet-tracer/screenshots/1_topology.png)
+
+[packet-tracer/molue.pkt](packet-tracer/molue.pkt) is the network MOLUE would run on, built in Cisco Packet
+Tracer 8.2.2: the depot with VLANs, the bus, three receivers and six schools, with addressing, wireless,
+routing, access lists and port security. Each receiver and its schools are an island with no route to
+Oshodi. An exam notice was carried from the ministry's PC to school 2B by switching the bus's Wi-Fi from
+site to site, and eight checks gave the expected result: for example, a school cannot reach Oshodi, the bus cannot
+reach a school's PC, and a strange PC plugged into a school's port shuts the port.
+
+Packet Tracer has no delay-tolerant networking, so in the model the bus's role is played by hand. It
+is a design of the network, not a test of MOLUE. [packet-tracer/DESIGN.md](packet-tracer/DESIGN.md) has
+every setting, the steps of the demonstration, the tests and the pictures.
 
 ## Licence and citation
 

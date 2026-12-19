@@ -24,6 +24,7 @@ h3 { font-size: 18px; margin: 36px 0 10px; }
 table { border-collapse: collapse; width: 100%; font-size: 15px; } th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 th { color: var(--soft); font-weight: 600; } td.n, th.n { text-align: right; } tr.us td { color: var(--yellow); font-weight: 800; }
 .note { color: var(--soft); font-size: 14px; margin-top: 10px; }
+.shot { display: block; background: #fff; border-radius: 8px; padding: 10px; } .shot img { display: block; width: 100%; height: auto; }
 ul.links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 10px; } a { color: var(--yellow); }
 :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 footer { color: var(--soft); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
@@ -63,6 +64,14 @@ footer { color: var(--soft); font-size: 13px; margin-top: 48px; border-top: 1px 
   </table>
   <p class="note">Average of 30 simulated three-week runs, 8 receivers and about 16 schools. The receivers and
     schools are invented; the road is real.</p>
+
+  <h3>The network, built in Cisco Packet Tracer</h3>
+  <a class="shot" href="packet-tracer/1_topology.png"><img src="packet-tracer/1_topology.png" width="1280" height="668" loading="lazy"
+    alt="Packet Tracer diagram: the Oshodi depot with the bus on its Wi-Fi, and three separate receiver islands, each with two schools"></a>
+  <p class="note">The depot, the bus, three receivers and six schools, with VLANs, access lists and port security. Each
+    receiver and its schools are cut off from Oshodi, as a village with no internet is. Packet Tracer cannot carry files on
+    its own, so here the bus is played by hand: this is a design of the network, not a test of MOLUE.
+    <a href="https://github.com/Bit06/MOLUE/blob/main/packet-tracer/DESIGN.md">Every setting and test →</a></p>
 
   <h3>Read more</h3>
   <ul class="links">

@@ -376,8 +376,10 @@ speeds for each clip in Clipchamp, captions, export and upload.
 
 ### The network in Packet Tracer
 
-`packet-tracer/DESIGN.md` designs the network MOLUE would run on, to be built in Cisco Packet
-Tracer. Each receiver and its schools form an island with no route to Oshodi or to each other,
+![The network in Cisco Packet Tracer](packet-tracer/screenshots/1_topology.png)
+
+`packet-tracer/molue.pkt` is the network MOLUE would run on, built in Cisco Packet Tracer 8.2.2, and
+`packet-tracer/DESIGN.md` explains every setting in it. It has 31 devices. Each receiver and its schools form an island with no route to Oshodi or to each other,
 since the villages have no internet. The depot uses VLANs (staff, servers, bus yard, management)
 on a router-on-a-stick. Each site has its own Wi-Fi passphrase, the bus may reach only the store on
 each pole (an access list), schools may only read from the store (FTP accounts), routers are managed
@@ -385,6 +387,13 @@ over SSH from one place, and each school's switch port accepts only its own devi
 school is shown as an access list on its receiver. Packet Tracer cannot carry and forward files by
 itself, so the demonstration carries one file from Oshodi to a school by hand, switching the bus's
 Wi-Fi from site to site.
+
+The demonstration and all eight tests were run in the model and gave the expected result. Building it
+also changed the plan: a school PC that was switched off and on asked for an address before its switch
+port was ready, and stayed offline, so the ports for end devices now use `portfast` (the port opens at
+once) with `bpduguard` (it shuts if someone plugs a switch in). The model shows that the network can be
+configured with standard equipment. It does not test MOLUE's scheduling or signing; the simulator and the
+network version do that.
 
 ---
 
@@ -444,4 +453,5 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `paper/make_pages.py`, `site/paper/` | The paper's page on the website, as page images |
 | `video/SCRIPT.md`, `video/record_clips.py` | The video's script, and the program that records its screen clips |
 | `video/EDITING_GUIDE.md` | How to record the voice and edit the clips into the finished video |
-| `packet-tracer/DESIGN.md` | The network design for Cisco Packet Tracer |
+| `packet-tracer/molue.pkt` | The network, built in Cisco Packet Tracer |
+| `packet-tracer/DESIGN.md`, `packet-tracer/screenshots/` | Its design, every setting, the tests, and pictures from the running model |

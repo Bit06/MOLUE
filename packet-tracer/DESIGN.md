@@ -1,8 +1,16 @@
 # MOLUE in Cisco Packet Tracer: the design
 
-A plan for building the MOLUE network in Cisco Packet Tracer: the depot at Oshodi, the bus, three
-roadside receivers and six schools, with addressing, VLANs, wireless, routing and security. I wrote
-the plan; you build the `.pkt` file. It takes about 4 to 5 hours.
+The network MOLUE would run on, designed and built in Cisco Packet Tracer 8.2.2: the depot at Oshodi,
+the bus, three roadside receivers and six schools, with addressing, VLANs, wireless, routing and
+security. The built model is [molue.pkt](molue.pkt); this document explains it and lists every setting.
+
+![The network in Packet Tracer, with the bus on the depot's Wi-Fi](screenshots/1_topology.png)
+
+**To open it:** open `molue.pkt` in Packet Tracer 8.2 or newer and wait about a minute, until every dot is
+green. PCs that asked for an address too early show one starting with 169.254; type `ipconfig /renew`
+in their *Command Prompt*. Every password in the model (the router user `admin`, `enable`, and the FTP
+users) is `molue-demo-2026`. It is published on purpose, because this is a model: never use it, or the Wi-Fi
+passphrases below, on real equipment.
 
 **What it is for.** The simulator and the network version show the scheduling and the protocol.
 This shows the other half a networking reviewer looks for: that the network could be built with
@@ -162,8 +170,8 @@ WPA2-PSK keeps the model simple.
 
 ## 6. Configuration
 
-Type these in each device's *CLI* tab. Replace every `CHANGE-ME` with your own password, the same
-one everywhere is fine for a model. Lines starting with `!` are comments; you can skip them.
+This is what `molue.pkt` contains. `CHANGE-ME` stands for the password; the model uses `molue-demo-2026`
+everywhere, and a real network would not. Lines starting with `!` are comments; you can skip them.
 
 ### 6.1 Every router: the same hardening
 
@@ -178,8 +186,8 @@ enable secret CHANGE-ME
 username admin secret CHANGE-ME
 ip domain-name molue.local
 banner motd ^Authorised MOLUE staff only.^
-crypto key generate rsa
-! when it asks for the size, type 1024
+crypto key generate rsa general-keys modulus 1024
+! 1024 is enough for the model; use 2048 or more on real equipment
 ip ssh version 2
 line console 0
  login local
@@ -263,6 +271,9 @@ interface fa0/5
 interface fa0/9
  switchport mode access
  switchport access vlan 30
+interface range fa0/1, fa0/5, fa0/9
+ spanning-tree portfast
+ spanning-tree bpduguard enable
 interface range fa0/2-4, fa0/6-8, fa0/10-24, g0/2
  switchport mode access
  switchport access vlan 999
@@ -378,8 +389,8 @@ write memory
 
 ### 6.6 Every receiver and school switch
 
-Receiver switches need nothing but a name and their unused ports shut. On each **school** switch,
-lock the school's port to its one device (port security):
+Receiver switches have a name, their unused ports shut, and `portfast` with `bpduguard` on Fa0/1 and
+Fa0/2. On each **school** switch, the school's port is locked to its one device (port security):
 
 ```
 enable
@@ -391,11 +402,18 @@ interface fa0/1
  switchport port-security maximum 1
  switchport port-security mac-address sticky
  switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
 interface range fa0/2-24, g0/2
  shutdown
 end
 write memory
 ```
+
+`portfast` was not in the first plan. Building the model showed why it is needed: a school PC that was
+switched off and on asked for its address while the switch port was still blocked by spanning tree
+(about 30 seconds), got none, and stayed offline. `portfast` opens the port at once, and `bpduguard`
+shuts it if someone plugs a switch into it.
 
 ### 6.7 The access points
 
@@ -406,8 +424,8 @@ Click the access point → *Config* → *Port 1*: set the SSID, the channel, **W
 
 | Device | Settings (*Desktop* → *IP Configuration*, then *Services*) |
 |---|---|
-| DEPOT-SRV | Static 10.0.20.10 /24, gateway 10.0.20.1. *Services* → *FTP*: on; delete the default user `cisco`; add `ministry` (write, read, list) and `bus` (read, list only). *HTTP*: on; edit `index.html` to say *MOLUE depot: files waiting for the bus* |
-| STORE-Rk | Static 10.k.0.10 /24, gateway 10.k.0.1. *FTP*: on; delete `cisco`; add `bus` (write, read, list) and `school` (read, list only) |
+| DEPOT-SRV | Static 10.0.20.10 /24, gateway 10.0.20.1. *Services* → *FTP*: on; delete the default user `cisco`; add `ministry` (write, read, list) and `bus` (read, list only). The IOS images that Packet Tracer puts on every FTP server are deleted |
+| STORE-Rk | Static 10.k.0.10 /24, gateway 10.k.0.1. *FTP*: on; delete `cisco`; add `bus` (write, read, list) and `school` (read, list only); delete the IOS images |
 | MINISTRY-PC and every school PC | *DHCP* |
 | BUS | *Config* → *Wireless0*: SSID `MOLUE-DEPOT`, WPA2-PSK, the depot passphrase. *IP Configuration*: DHCP |
 
@@ -416,9 +434,10 @@ can only read them.
 
 ---
 
-## 7. Build order, with a check after each step
+## 7. Building it again from nothing
 
-Save after every phase (*File* → *Save As* → `molue\packet-tracer\molue.pkt`).
+The model is already built. To learn how it fits together, rebuild it by hand in this order, with a
+check after each step (about 4 to 5 hours), under another file name.
 
 | Phase | Do | Check | Time |
 |---|---|---|---|
@@ -437,10 +456,13 @@ router interface is `no shutdown`, and the pool's network line.
 
 ## 8. The demonstration and tests
 
+`molue.pkt` is saved ready for this: the bus is at the depot and `exam-notice.txt` is already on
+MINISTRY-PC, but nowhere else.
+
 ### 8.1 Carry one file from Oshodi to school 2B, by hand
 
-1. **Publish at Oshodi.** On MINISTRY-PC: *Desktop* → *Text Editor*, type *Exam timetable for
-   school 2B: Mathematics, Monday 9:00*, save it as `exam-notice.txt`. Then *Command Prompt*:
+1. **Publish at Oshodi.** On MINISTRY-PC, *Desktop* → *Command Prompt* (the notice reads *Exam
+   timetable for school 2B: Mathematics, Monday 9:00*):
    ```
    ftp 10.0.20.10
    (user ministry, your password)
@@ -474,18 +496,22 @@ router interface is `no shutdown`, and the pool's network line.
    Open it in *Text Editor*. The file has crossed from Oshodi to a school with no connection
    between them except the bus.
 
+![The exam notice open on school 2B's PC](screenshots/4_file_at_school.png)
+
 ### 8.2 Tests
 
-| # | Test | From | Expected | Shows |
+All eight were run on 19 December 2026 and gave the expected result.
+
+| # | Test | From | Result | Shows |
 |---|---|---|---|---|
 | 1 | `ping 10.0.20.10` | PC-2B | Fails (*Destination host unreachable*) | The islands have no route to Oshodi: no internet, which is the whole point |
-| 2 | `ping 10.2.1.100` (PC-2A's address) | BUS at receiver 2 | Fails | BUS-IN: the bus cannot reach the schools |
+| 2 | `ping 10.2.1.100` (PC-2A's address) | BUS at receiver 2 | Fails (*Destination host unreachable*) | BUS-IN: the bus cannot reach the schools |
 | 3 | `ping 10.2.0.10` | BUS at receiver 2 | Works | The bus can reach the store |
-| 4 | `put` a file as user `school` | PC-2A | Refused | Schools can only read |
-| 5 | `ssh -l admin 10.2.0.1` | PC-2A | Refused | Routers are managed only from the store |
-| 6 | Plug a second PC into SCH2A-SW Fa0/1 in place of PC-2A, then ping | New PC | Port shuts down (red) | Port security: a strange device is refused |
-| 7 | Bus with the **wrong** passphrase for MOLUE-R3 | BUS | Does not connect | Each pole has its own key |
-| 8 | `show access-lists` | RCV2 | Hit counts on the deny line from tests 2 | The rule really fired |
+| 4 | `put` a file as user `school` | PC-2A | Refused (*permission denied*) | Schools can only read |
+| 5 | `ssh -l admin 10.2.0.1` | PC-2A | Refused; the same command from STORE-R2 logs in | Routers are managed only from the store |
+| 6 | Plug a second PC into SCH2A-SW Fa0/1 in place of PC-2A, then ping | New PC | The ping fails and the port shuts down (red), 1 violation counted | Port security: a strange device is refused |
+| 7 | Bus at receiver 3 with the **depot's** passphrase | BUS | Does not connect; with receiver 3's own passphrase it does | Each site has its own key |
+| 8 | `show access-lists` | RCV2 | The deny line counts 5 blocked packets after test 2 | The rule really fired |
 
 ### 8.3 Withdrawing a stolen school device
 
@@ -502,25 +528,27 @@ interface g0/2
 end
 ```
 
-Then `ftp 10.3.0.10` from PC-3B fails, and from PC-3A still works. **Be honest about the
+Then `ftp 10.3.0.10` from PC-3B times out, and from PC-3A still works (both checked). The saved model does
+not have this list, so you can show it live; close without saving afterwards. **Be honest about the
 difference:** in MOLUE the withdrawal list travels on the bus and is signed; here a technician types
 it on the router.
 
 ---
 
-## 9. Screenshots to take
+## 9. Screenshots
 
-Save them in `molue\packet-tracer\screenshots\`:
+Taken from the running model, in [screenshots/](screenshots/):
 
-1. `1_topology.png`: the whole logical view, with the notes readable.
-2. `2_bus_at_depot.png` and `3_bus_at_receiver2.png`: BUS's `ipconfig` at each.
-3. `4_file_at_school.png`: PC-2B's Text Editor with the exam notice open.
-4. `5_isolation.png`: test 1, the failed ping from a school to Oshodi.
-5. `6_acl_hits.png`: `show access-lists` on RCV2 after test 2.
-6. `7_withdrawn.png`: PC-3B refused, PC-3A allowed.
-
-When they are done, tell me and I will add a short Packet Tracer section to the README,
-HOW_IT_WORKS and the website, using these pictures.
+| Picture | Shows |
+|---|---|
+| [1_topology](screenshots/1_topology.png) | The whole network, with the bus on the depot's Wi-Fi |
+| [2_bus_at_depot](screenshots/2_bus_at_depot.png) | The bus's address at Oshodi, 10.0.30.100 |
+| [3_bus_at_receiver2](screenshots/3_bus_at_receiver2.png) | The bus at receiver 2 (10.2.0.128): it reaches the store, not school 2A |
+| [4_file_at_school](screenshots/4_file_at_school.png) | The exam notice open at school 2B |
+| [5_isolation](screenshots/5_isolation.png) | School 2B cannot reach Oshodi |
+| [6_acl_hits](screenshots/6_acl_hits.png) | Receiver 2's access list, with blocked packets counted |
+| [7_withdrawn](screenshots/7_withdrawn.png) | School 3B reaching its store, then refused after it is withdrawn |
+| [8_stranger_refused](screenshots/8_stranger_refused.png) | A strange PC in school 2A's port: the port shuts down |
 
 ---
 
