@@ -12,6 +12,10 @@ in their *Command Prompt*. Every password in the model (the router user `admin`,
 users) is `molue-demo-2026`. It is published on purpose, because this is a model: never use it, or the Wi-Fi
 passphrases below, on real equipment.
 
+**Two files, one network.** `molue.pkt` is the network as a diagram. [molue-physical.pkt](molue-physical.pkt)
+is the same network with the same settings, also placed on a map in Packet Tracer's *Physical* view
+(section 8.4).
+
 **What it is for.** The simulator and the network version show the scheduling and the protocol.
 This shows the other half a networking reviewer looks for: that the network could be built with
 standard equipment, addressed sensibly, and locked down.
@@ -533,6 +537,39 @@ not have this list, so you can show it live; close without saving afterwards. **
 difference:** in MOLUE the withdrawal list travels on the bus and is signed; here a technician types
 it on the router.
 
+### 8.4 The Physical view: the bus has to be there
+
+![The network on the map, with the bus at receiver 2](screenshots/9_physical.png)
+
+In `molue-physical.pkt`, press **Physical** at the top left (zoom out if the map does not fit). The
+depot, the three receivers and the six schools are separate sites, and the purple circles show how far
+each access point's Wi-Fi reaches. So the bus cannot join a receiver by changing its settings alone: it
+has to be there.
+
+To repeat the demonstration in 8.1 on the map, do the same steps, but at step 3 drag `BUS` along the
+road to the left of receiver 2, into its purple circle, before `ipconfig /renew`.
+
+Run on 21 December 2026, with receiver 2's correct SSID and passphrase set on the bus each time:
+
+| Bus to receiver 2's access point | Result |
+|---|---|
+| 8.5 km (still at Oshodi) | No connection |
+| 674 m | No connection |
+| 277 m | No connection |
+| 180 m | Connected, address 10.2.0.128 |
+
+With the bus then moved between the two sites, the exam notice was carried from Oshodi to school 2B, and
+all six schools reached their receiver's store.
+
+**What the map does not show.**
+
+- **Distances along the road are not to scale.** Packet Tracer's map is 20 km wide and the road is
+  233 km long. Only the links from receivers to schools (2 to 3 km) are to scale.
+- **The Wi-Fi range is Packet Tracer's default**, not a prediction for this road. The range
+  MOLUE's results use comes from the simulator's radio model.
+- **The school links are cables standing in for radio links.** A real copper Ethernet cable stops at
+  100 m. Packet Tracer's cable length limit is off, which is its default, so these work at 2 to 3 km.
+
 ---
 
 ## 9. Screenshots
@@ -549,6 +586,7 @@ Taken from the running model, in [screenshots/](screenshots/):
 | [6_acl_hits](screenshots/6_acl_hits.png) | Receiver 2's access list, with blocked packets counted |
 | [7_withdrawn](screenshots/7_withdrawn.png) | School 3B reaching its store, then refused after it is withdrawn |
 | [8_stranger_refused](screenshots/8_stranger_refused.png) | A strange PC in school 2A's port: the port shuts down |
+| [9_physical](screenshots/9_physical.png) | The Physical view, with the bus at receiver 2 |
 
 ---
 

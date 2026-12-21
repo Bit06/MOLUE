@@ -445,6 +445,12 @@ Packet Tracer has no delay-tolerant networking, so in the model the bus's role i
 is a design of the network, not a test of MOLUE. [packet-tracer/DESIGN.md](packet-tracer/DESIGN.md) has
 every setting, the steps of the demonstration, the tests and the pictures.
 
+[molue-physical.pkt](packet-tracer/molue-physical.pkt) is the same network placed on a map. There the
+bus must be driven to a receiver before its Wi-Fi connects: with the right passphrase it failed from
+277 m and joined at 180 m. Distances along the road are not to scale.
+
+![The same network in Packet Tracer's Physical view](packet-tracer/screenshots/9_physical.png)
+
 ## Licence and citation
 
 The code and documents are released under the [MIT licence](LICENSE): anyone may use, change and

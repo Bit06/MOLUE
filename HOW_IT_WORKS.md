@@ -388,6 +388,13 @@ school is shown as an access list on its receiver. Packet Tracer cannot carry an
 itself, so the demonstration carries one file from Oshodi to a school by hand, switching the bus's
 Wi-Fi from site to site.
 
+`packet-tracer/molue-physical.pkt` is the same network placed on a map in Packet Tracer's Physical
+view: the depot, three receivers and six schools as separate sites. There the bus only gets a
+receiver's Wi-Fi when it is near it: with the right name and passphrase it failed at 8.5 km, 674 m and
+277 m, and connected at 180 m. The file was carried from Oshodi to school 2B on this map too. The road
+is not to scale (Packet Tracer's map is 20 km wide), the range is Packet Tracer's default and not a
+result, and the 2 to 3 km school links are cables standing in for radio links.
+
 The demonstration and all eight tests were run in the model and gave the expected result. Building it
 also changed the plan: a school PC that was switched off and on asked for an address before its switch
 port was ready, and stayed offline, so the ports for end devices now use `portfast` (the port opens at
@@ -454,4 +461,5 @@ All from 30 simulated three-week runs (full tables in `README.md`).
 | `video/SCRIPT.md`, `video/record_clips.py` | The video's script, and the program that records its screen clips |
 | `video/EDITING_GUIDE.md` | How to record the voice and edit the clips into the finished video |
 | `packet-tracer/molue.pkt` | The network, built in Cisco Packet Tracer |
+| `packet-tracer/molue-physical.pkt` | The same network placed on a map (Physical view) |
 | `packet-tracer/DESIGN.md`, `packet-tracer/screenshots/` | Its design, every setting, the tests, and pictures from the running model |
